@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+coverage/
+test-output/
+.env*
+*.tsbuildinfo
+*.log
+*.zip
+*.dxf
+!examples/*.dxf
+.DS_Store
+Thumbs.db

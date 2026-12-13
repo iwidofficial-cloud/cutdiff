@@ -1,0 +1,35 @@
+{
+  "name": "iwid-cutdiff",
+  "version": "0.1.0",
+  "description": "Compare flat DXF revisions and estimate changes in mass, sheet demand and cutting costs locally.",
+  "private": true,
+  "author": "IWID",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/lib/index.d.ts",
+      "import": "./dist/lib/index.js"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "build": "tsc -p tsconfig.lib.json && node build.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "verify": "npm run check && npm test && npm run build && npm run test:browser"
+  },
+  "dependencies": {
+    "@flatten-js/core": "1.7.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0",
+    "typescript": "7.0.2"
+  },
+  "license": "MIT"
+}
