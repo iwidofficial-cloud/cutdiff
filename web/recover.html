@@ -1,0 +1,132 @@
+<dialog id="recover" aria-labelledby="restoreTitle">
+  <div class="restore-head">
+    <div>
+      <h2 id="restoreTitle" data-ko="도면에서 3D 복원" data-en="Reconstruct from drawing"></h2>
+      <span id="restoreName"></span>
+    </div>
+    <label id="choosePage" hidden
+      ><span data-ko="페이지" data-en="Page"></span>
+      <input id="sheetNo" type="number" min="1" step="1" /><span id="sheetTotal"></span>
+    </label>
+    <button id="cancelRestore" aria-label="Close">×</button>
+  </div>
+  <div id="restoreContent">
+    <div id="nativeTools" hidden>
+      <label
+        ><span data-ko="DWG 단위" data-en="DWG units"></span>
+        <select id="nativeUnit">
+          <option value="" data-ko="단위 선택" data-en="Select units"></option>
+          <option>mm</option>
+          <option>cm</option>
+          <option>m</option>
+          <option>in</option>
+          <option>ft</option>
+        </select>
+      </label>
+      <div id="nativeLayers"></div>
+      <span id="nativeNote"></span>
+    </div>
+    <div class="restore-panes">
+      <section id="paperPane">
+        <div class="sheet-tools">
+          <strong id="sheetSource"></strong>
+          <select id="pathMode" aria-label="Detection">
+            <option value="vector" data-ko="원본 경로" data-en="Vector"></option>
+            <option value="pixels" data-ko="이미지 분석" data-en="Raster"></option>
+          </select>
+          <select id="profileNo" aria-label="Outline"></select>
+        </div>
+        <div class="sheet-space">
+          <canvas
+            id="tracePaper"
+            width="800"
+            height="600"
+            aria-label="Input with recognized paths"
+          ></canvas>
+        </div>
+        <div id="traceTools">
+          <button id="cropPaper" data-ko="영역 지정" data-en="Crop"></button>
+          <button id="warpPaper" data-ko="원근 보정" data-en="Perspective"></button>
+          <button id="calibrate" data-ko="두 점 실측" data-en="Calibrate"></button>
+          <button id="resetPaper" data-ko="원본 복귀" data-en="Reset"></button>
+          <label id="contrastBox"
+            ><span data-ko="대비" data-en="Contrast"></span>
+            <input id="ink" type="range" min="5" max="90" value="28" />
+          </label>
+        </div>
+      </section>
+      <section id="solidPane">
+        <div class="sheet-tools">
+          <strong data-ko="3D 미리보기" data-en="3D preview"></strong>
+          <span id="solidSize"></span>
+          <button id="restoreFit" data-ko="시점 복귀" data-en="Fit"></button>
+        </div>
+        <div id="mini3" tabindex="0" aria-label="3D preview"></div>
+        <div id="solidStats"></div>
+      </section>
+    </div>
+    <div id="paperGuide"></div>
+    <div id="refTools" hidden>
+      <label
+        ><span id="refLabel"></span><input type="number" min=".001" step="any" id="refValue"
+      /></label>
+      <button id="refUse" data-ko="적용" data-en="Apply"></button>
+      <button id="refCancel" data-ko="취소" data-en="Cancel"></button>
+    </div>
+    <div class="restore-settings" id="shapeTools">
+      <label
+        ><span data-ko="복원 방식" data-en="Construction"></span>
+        <select id="shapeKind">
+          <option value="plate" data-ko="판재 돌출" data-en="Extrude plate"></option>
+          <option value="turn" data-ko="축 회전" data-en="Revolve shaft"></option>
+        </select>
+      </label>
+      <label
+        ><span data-ko="전체 폭 · mm" data-en="Width · mm"></span>
+        <input id="sheetWidth" type="number" min=".001" max="1000000" step="any" />
+        <small id="widthBasis"></small>
+      </label>
+      <label id="depthBox"
+        ><span data-ko="두께 · mm" data-en="Thickness · mm"></span>
+        <input id="sheetDepth" type="number" min=".001" max="100000" step="any" />
+        <small id="depthBasis"></small>
+      </label>
+      <div id="cutTools">
+        <span id="cutCount"></span>
+        <button id="toggleCuts" data-ko="구멍 제외" data-en="Exclude holes"></button>
+      </div>
+    </div>
+    <div id="cutChoices"></div>
+    <details id="pocketTools" hidden>
+      <summary data-ko="구멍별 깊이 조정" data-en="Adjust individual cut depths"></summary>
+      <div class="pocket-row">
+        <select id="opening" aria-label="Opening"></select>
+        <label
+          ><span data-ko="윗면에서 깊이 · mm" data-en="Depth from top · mm"></span>
+          <input id="pocketDepth" type="number" step="any" min=".001"
+        /></label>
+        <button id="usePocket" data-ko="막힌 홈 적용" data-en="Set pocket"></button>
+        <button id="through" data-ko="관통으로 복귀" data-en="Through cut"></button>
+      </div>
+      <small
+        data-ko="보라색은 막힌 홈입니다. 깊이 정보가 있는 경우 평면 윤곽 DXF 저장은 꺼집니다."
+        data-en="Purple marks a blind pocket. The flat DXF download is disabled while pockets are active."
+      ></small>
+    </details>
+    <div id="restoreError" role="status"></div>
+  </div>
+  <div class="restore-foot">
+    <div
+      id="restoreNote"
+      data-ko="복원 추정치입니다. 원도와 축척, 두께, 관통 여부를 대조하세요."
+      data-en="Estimated geometry. Verify scale, thickness and through cuts against the original."
+    ></div>
+    <button id="profileSave" data-ko="윤곽 DXF" data-en="Profile DXF"></button>
+    <button
+      id="commitRestore"
+      disabled
+      data-ko="3D 검사실에서 열기 →"
+      data-en="Open in 3D Studio →"
+    ></button>
+  </div>
+</dialog>

@@ -1,7 +1,7 @@
 {
   "name": "iwid-cutdiff",
-  "version": "0.2.0",
-  "description": "Inspect 3D CAD revisions offline, measure surface deviation, export sections and compare DXF cutting costs.",
+  "version": "0.3.0",
+  "description": "Recover 3D profiles from drawings, open DWG locally, inspect 3D CAD revisions and compare cutting costs offline.",
   "private": true,
   "author": "IWID",
   "type": "module",
@@ -18,12 +18,14 @@
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "tsc -p tsconfig.lib.json && node build.mjs",
-    "test:browser": "node tests/browser.mjs && node tests/studio.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/studio.mjs && node tests/recovery.mjs",
     "verify": "npm run check && npm test && npm run build && npm run test:browser"
   },
   "dependencies": {
     "@flatten-js/core": "1.7.1",
+    "@node-projects/acad-ts": "3.10.0",
     "occt-import-js": "0.0.23",
+    "pdfjs-dist": "6.5.438",
     "three": "0.187.0",
     "three-mesh-bvh": "0.10.1"
   },

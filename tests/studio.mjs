@@ -98,7 +98,7 @@ try {
   assert.ok((await dl('PNG')).data.length > 10000);
   assert.match((await dl('CSV')).data.toString(), /Mass_g/);
   const meta = JSON.parse((await dl('JSON')).data.toString());
-  assert.equal(meta.version, '0.2.0');
+  assert.equal(meta.version, '0.3.0');
   assert.deepEqual(meta.models[0].dims, [110, 110, 29]);
   assert.equal(meta.section.axis, 'X');
   await click('#close');

@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
 import { demos } from './web/examples.ts';
 const read = (file) => readFile(file, 'utf8');
 const job = await build({
@@ -12,8 +12,36 @@ const job = await build({
   write: false,
   legalComments: 'inline',
 });
+const dwg = await build({
+  entryPoints: ['web/dwg-worker.ts'],
+  platform: 'browser',
+  format: 'iife',
+  bundle: true,
+  target: 'es2022',
+  minify: true,
+  keepNames: true,
+  write: false,
+  legalComments: 'inline',
+});
+const pdf = await build({
+  entryPoints: ['node_modules/pdfjs-dist/build/pdf.worker.mjs'],
+  platform: 'browser',
+  format: 'iife',
+  bundle: true,
+  target: 'es2022',
+  minify: true,
+  write: false,
+  legalComments: 'inline',
+  define: { 'import.meta.url': 'self.location.href' },
+});
 const result = await build({
-  define: { JOB_CODE: JSON.stringify(job.outputFiles[0].text) },
+  define: {
+    JOB_CODE: JSON.stringify(job.outputFiles[0].text),
+    DWG_CODE: JSON.stringify(dwg.outputFiles[0].text),
+    PDF_CODE: JSON.stringify(pdf.outputFiles[0].text),
+    SAMPLE_SHEET: JSON.stringify((await readFile('examples/CD-120.pdf')).toString('base64')),
+    'import.meta.url': 'location.href',
+  },
   entryPoints: ['web/app.ts'],
   platform: 'browser',
   bundle: true,
@@ -32,6 +60,8 @@ for (const [name, path] of [
   ['@flatten-js/core', 'node_modules/@flatten-js/core/LICENSE'],
   ['@flatten-js/interval-tree', 'node_modules/@flatten-js/interval-tree/LICENSE'],
   ['tslib', 'node_modules/tslib/LICENSE.txt'],
+  ['@node-projects/acad-ts', 'node_modules/@node-projects/acad-ts/LICENSE'],
+  ['PDF.js / Copyright Mozilla Foundation', 'node_modules/pdfjs-dist/LICENSE'],
 ])
   notices.push(name + '\n\n' + (await read(path)).trim());
 const reader = 'node_modules/occt-import-js/dist/';
@@ -41,8 +71,13 @@ const readerNotice = await read('CAD-READER.md');
 const lgpl = (await read(reader + 'license.occt-import-js.txt')).replaceAll('\r\n', '\n');
 notices.push(readerNotice, lgpl);
 const license = notices.join('\n\n— — —\n\n').replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-const css = (await read('web/style.css')) + '\n' + (await read('web/studio.css'));
-const studio = await read('web/studio.html');
+const css =
+  (await read('web/style.css')) +
+  '\n' +
+  (await read('web/studio.css')) +
+  '\n' +
+  (await read('web/recover.css'));
+const studio = (await read('web/studio.html')) + (await read('web/recover.html'));
 const html = (await read('web/index.html'))
   .replace('<!--STUDIO-->', () => studio)
   .replace('/*CSS*/', () => css)
@@ -60,4 +95,6 @@ await writeFile('dist/index.html', html);
 for (const d of demos)
   for (let i = 0; i < 2; i++)
     await writeFile('dist/examples/' + d.code + (i ? '-B' : '-A') + '.dxf', d.files[i]);
-console.log('Built offline app (' + Buffer.byteLength(html) + ' bytes) and six sample files.');
+for (const file of ['CD-120.pdf', 'CD-120-scan.pdf', 'CD-120.jpg', 'CD-120.dwg', 'CD-090.dwg'])
+  await copyFile('examples/' + file, 'dist/examples/' + file);
+console.log('Built offline app (' + Buffer.byteLength(html) + ' bytes) and drawing examples.');

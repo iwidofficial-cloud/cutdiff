@@ -23,6 +23,7 @@ export interface Item3 {
   name: string;
   parts: Body3[];
   format: string;
+  reconstruction?: import('./restore.ts').Evidence;
 }
 export const MAX_TRIANGLES = 400000;
 export const MAX_PARTS = 256;
@@ -48,6 +49,7 @@ export function scaled(item: Item3, factor: Vector3) {
     f = factor.toArray();
   return validate({
     ...item,
+    reconstruction: item.reconstruction ? { ...item.reconstruction, resized: true } : undefined,
     parts: item.parts.map((p) => ({
       ...p,
       xyz: p.xyz.map((x, i) => (x - c[i % 3]) * f[i % 3] + c[i % 3]),
@@ -71,29 +73,57 @@ export function triangles(g: BufferGeometry) {
 }
 
 // Explicit winding gives inner walls inward normals even when DXF loops arrive reversed.
-export function prism(rings: Vector2[][], height: number, bottom = 0) {
+export function prism(
+  rings: Vector2[][],
+  height: number,
+  bottom = 0,
+  pockets: Map<number, number> = new Map(),
+) {
   if (!Number.isFinite(height) || height <= 0) throw Error('Thickness must be positive');
   const loops = rings.map((r, i) =>
     ShapeUtils.isClockWise(r) === (i === 0) ? [...r].reverse() : [...r],
   );
-  const faces = ShapeUtils.triangulateShape(loops[0], loops.slice(1));
+  const top = ShapeUtils.triangulateShape(loops[0], loops.slice(1));
+  const back = loops.filter((_, i) => !pockets.has(i));
+  const underside = pockets.size ? ShapeUtils.triangulateShape(back[0], back.slice(1)) : top;
+  const floors = new Map<number, number[][]>();
+  let extra = 0;
+  for (const [i, depth] of pockets) {
+    if (!i || !loops[i] || !(depth > 0 && depth < height))
+      throw Error('Pocket depth must be less than thickness');
+    const faces = ShapeUtils.triangulateShape(loops[i], []);
+    floors.set(i, faces);
+    extra += faces.length;
+  }
   const v = loops.flat(),
-    data = new Float32Array((faces.length + v.length) * 18);
+    backVertices = back.flat(),
+    data = new Float32Array((top.length + underside.length + extra + v.length * 2) * 9);
   let k = 0;
+  let level = bottom;
   const pt = (p: Vector2, top = false) => {
     data[k++] = p.x;
     data[k++] = p.y;
-    data[k++] = bottom + (top ? height : 0);
+    data[k++] = top ? bottom + height : level;
   };
-  for (const [a, b, c] of faces) {
+  for (const [a, b, c] of top) {
     pt(v[a], true);
     pt(v[b], true);
     pt(v[c], true);
-    pt(v[c]);
-    pt(v[b]);
-    pt(v[a]);
+    if (!pockets.size) {
+      pt(v[c]);
+      pt(v[b]);
+      pt(v[a]);
+    }
   }
-  for (const r of loops)
+  if (pockets.size)
+    for (const [a, b, c] of underside) {
+      pt(backVertices[c]);
+      pt(backVertices[b]);
+      pt(backVertices[a]);
+    }
+  for (const [idx, r] of loops.entries()) {
+    level = pockets.has(idx) ? bottom + height - pockets.get(idx)! : bottom;
+    for (const face of floors.get(idx) ?? []) for (const j of face) pt(r[j]);
     for (let i = 0; i < r.length; i++) {
       const a = r[i],
         b = r[(i + 1) % r.length];
@@ -104,11 +134,12 @@ export function prism(rings: Vector2[][], height: number, bottom = 0) {
       pt(b, true);
       pt(a, true);
     }
+  }
   return data;
 }
-export function fromPart(p: Part, t: number, name: string): Item3 {
+export function fromPart(p: Part, t: number, name: string, pockets?: Map<number, number>): Item3 {
   const loops = p.contours.map((c) => points(c).map((q) => new Vector2(q.x, q.y)));
-  const xyz = prism(loops, t);
+  const xyz = prism(loops, t, 0, pockets);
   return validate({ name, format: 'DXF', parts: [{ name: 'Plate', xyz }] });
 }
 export function analyze(item: Item3) {

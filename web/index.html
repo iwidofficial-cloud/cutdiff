@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; worker-src blob:; frame-src 'self' file:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; connect-src 'none'; worker-src blob:; frame-src 'self' file:; base-uri 'none'; form-action 'none'"
     />
     <meta name="color-scheme" content="light" />
     <title>CutDiff · IWID</title>
@@ -29,7 +29,7 @@
         </div>
         <nav class="workspace3" aria-label="CutDiff">
           <button id="go3" data-ko="3D 검사실" data-en="3D Studio"></button>
-          <button id="go2" data-ko="DXF 원가 비교" data-en="DXF & costs"></button>
+          <button id="go2" data-ko="DWG·DXF 원가" data-en="DWG/DXF costs"></button>
         </nav>
         <div class="actions">
           <span class="local"
@@ -66,7 +66,7 @@
         <section class="board">
           <div id="files">
             <div class="source" data-side="0">
-              <input id="file0" type="file" accept=".dxf" hidden />
+              <input id="file0" type="file" accept=".dxf,.dwg" hidden />
               <button class="pick" id="pick0">
                 <b>A</b
                 ><span
@@ -89,7 +89,7 @@
               </svg>
             </button>
             <div class="source" data-side="1">
-              <input id="file1" type="file" accept=".dxf" hidden />
+              <input id="file1" type="file" accept=".dxf,.dwg" hidden />
               <button class="pick" id="pick1">
                 <b>B</b
                 ><span
@@ -254,7 +254,7 @@
         </section>
       </div>
       <footer>
-        <strong>IWID <span>/</span> CutDiff &nbsp; 0.2.0</strong
+        <strong>IWID <span>/</span> CutDiff &nbsp; 0.3.0</strong
         ><span
           data-ko="형상·원가 검토용 · 제작 전 원도면 대조 필요"
           data-en="For review only · Verify against approved drawings"

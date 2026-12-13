@@ -213,6 +213,7 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
     marks = [];
     fields = undefined;
     views = items.map(create);
+    if (!items.length) overlay.replaceChildren();
     refresh();
   }
   function limits() {

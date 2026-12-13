@@ -1,3 +1,4 @@
+import { nativeDrawing } from './local-worker.ts';
 import {
   readDXF,
   MAX_BYTES,
@@ -100,9 +101,15 @@ async function loadFile(i: number, f: File) {
   resetView();
   rebuild();
   try {
-    if (!/\.dxf$/i.test(f.name)) throw Error(t('DXF 파일을 선택하세요.', 'Choose a DXF file.'));
+    if (!/\.(dxf|dwg)$/i.test(f.name))
+      throw Error(t('DWG 또는 DXF 파일을 선택하세요.', 'Choose a DWG or DXF file.'));
     if (f.size > MAX_BYTES) throw Error('File exceeds 8 MiB');
-    const raw = await f.text();
+    const native = /\.dwg$/i.test(f.name) ? await nativeDrawing(f) : undefined;
+    if (native?.notices)
+      throw Error(
+        t('DWG 해석 경고가 있어 원가 계산을 중단했습니다.', 'DWG reader warnings prevent quoting.'),
+      );
+    const raw = native?.raw ?? (await f.text());
     if (rev !== generation[i] || version !== epoch) return;
     sources[i] = source(f.name, raw);
   } catch (e) {
@@ -233,7 +240,7 @@ function nameBox(i: number) {
   const s = sources[i],
     b = byId<HTMLButtonElement>('layer' + i);
   byId('name' + i).textContent = s.name;
-  byId('pick' + i).title = t('디스크에서 DXF 열기', 'Open a local DXF') + ' · ' + s.name;
+  byId('pick' + i).title = t('디스크에서 DWG·DXF 열기', 'Open a local DWG or DXF') + ' · ' + s.name;
   byId('pick' + i).setAttribute('aria-label', letter(i) + ' · ' + byId('pick' + i).title);
   b.disabled = !s.data;
   b.textContent = !s.data
@@ -613,8 +620,8 @@ byId('help').onclick = () => {
   dialog(t('CutDiff 사용법', 'Using CutDiff'));
   message(
     t(
-      'A와 B의 파일명을 눌러 텍스트 DXF를 열거나 두 파일을 끌어 놓으세요. 파일은 이 창의 메모리에서만 처리됩니다. 새로 고치면 작업이 사라집니다.',
-      'Open or drop two text DXFs on the file names. Processing stays in this tab. Reloading clears the session.',
+      'A와 B의 파일명을 눌러 DWG 또는 텍스트 DXF를 열거나 두 파일을 끌어 놓으세요. 파일은 이 창의 메모리에서만 처리됩니다. 새로 고치면 작업이 사라집니다.',
+      'Open or drop two DWGs or text DXFs on the file names. Processing stays in this tab. Reloading clears the session.',
     ),
   );
   message(

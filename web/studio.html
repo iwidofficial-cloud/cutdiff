@@ -1,5 +1,14 @@
 <div class="topline">
   <h1 data-ko="3D 형상 비교" data-en="3D inspection"></h1>
+  <div class="restore-start">
+    <button
+      id="startRestore"
+      data-ko="PDF · 사진 · DWG → 3D"
+      data-en="PDF · Photo · DWG → 3D"
+    ></button>
+    <input type="file" multiple hidden id="restoreInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.dwg" />
+    <button id="tryRestore" data-ko="예제 체험" data-en="Try sample"></button>
+  </div>
   <div class="examples">
     <span data-ko="예제" data-en="Sample"></span>
     <select id="spec3" aria-label="3D sample">
@@ -40,6 +49,7 @@
       id="inputB"
     />
     <div id="alert3" role="status"></div>
+    <div id="origin3" hidden></div>
     <div id="frame3">
       <div class="toolbar3">
         <div class="tog3">
@@ -231,7 +241,7 @@
   </section>
 </div>
 <footer>
-  <strong>IWID <span>/</span> CutDiff &nbsp; 0.2.0</strong
-  ><span>STEP · IGES · BREP · STL · OBJ · GLB · DXF</span>
+  <strong>IWID <span>/</span> CutDiff &nbsp; 0.3.0</strong
+  ><span>PDF · JPG · PNG · WebP · DWG · STEP · IGES · BREP · STL · OBJ · GLB · DXF</span>
   <button id="licenses3" data-ko="라이선스" data-en="Licenses"></button>
 </footer>

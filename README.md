@@ -1,14 +1,41 @@
-# CutDiff 0.2 · IWID
+# CutDiff 0.3 · IWID
 
-**Compare two CAD revisions on your own machine.** Rotate assemblies together, inspect a cross section, measure a gap and find where two surfaces differ. For flat DXFs, trace a moved hole through to the plate order and cutting cost.
+**Turn a drawing into a 3D model you can inspect.** Open a PDF, photograph or native DWG on your machine. Check the extracted profile against the original, correct the dimensions and compare it with a CAD revision. See how a change in a flat part affects sheet orders and cutting cost.
 
-[Download for offline use](https://github.com/iwidofficial-cloud/cutdiff/releases/latest) · [한국어 사용법](README.ko.md) · [MIT](LICENSE) · [IWID](https://iwid.kr/)
+[Download offline ZIP](https://github.com/iwidofficial-cloud/cutdiff/releases/download/v0.3.0/CutDiff-0.3.0-offline.zip) · [Release notes](https://github.com/iwidofficial-cloud/cutdiff/releases/tag/v0.3.0) · [한국어 사용법](README.ko.md) · [MIT](LICENSE) · [IWID](https://iwid.kr/)
+
+![A PDF mounting plate next to its reconstructed 3D model with seven openings](restore-en.png)
+
+**Extract the entire ZIP**, open `index.html` in a current WebGL 2 browser and choose **Try sample**. Page 1 is a 120 × 72 × 8 mm plate. Page 2 is a stepped shaft. Drag to rotate either preview. The example uses the same local reader as your files. Keep `cad-reader.html` alongside the app for STEP, IGES and BREP. No account, remote conversion or installation is needed.
+
+## From drawing to 3D
+
+1. Choose **PDF · Photo · DWG → 3D**, drop files on the scene, or use the A and B slots. Select a PDF page and a closed outline. Teal traces the outside and orange marks the proposed through cuts.
+2. For a photo, use **Perspective** to pick the four corners of a rectangle clockwise from the top left. Enter its actual width divided by height if known. **Crop** isolates a view with white space around it. Leave a margin around the part. Cropping and rectification switch to raster processing.
+3. **Calibrate** by picking two points a known distance apart, or enter the overall width in mm. Check thickness separately. The source below each number indicates whether it came from dimension text, the printed page, a side view, drawing units or manual input.
+4. Exclude spurious holes by tapping them. Use **Adjust individual cut depths** for flat-bottomed pockets measured from the top. Purple indicates a pocket. Use **Revolve shaft** for a horizontal symmetric side profile without internal cuts.
+5. Choose **Open in 3D Studio** and add a revision in B. Export STL, GLB, sections or a report. JSON records the input type, page, selected view, dimension sources and pocket depths when applicable. The optional profile DXF is a flat outline. Pockets disable that download to avoid losing depth.
+
+| Synthetic input in `examples/` | Expected result |
+| --- | --- |
+| [CD-120.pdf](examples/CD-120.pdf) | Seven cuts including two obround slots on page 1. A shaft 120 mm long and 48 mm across at its largest step on page 2 |
+| [CD-120-scan.pdf](examples/CD-120-scan.pdf) and [CD-120.jpg](examples/CD-120.jpg) | Same plate without searchable dimensions. Set width to 120 mm and verify 8 mm thickness |
+| [CD-120.dwg](examples/CD-120.dwg) | Native binary planar profile with circular arcs. Set thickness to 8 mm to compare with page 1 |
+| [CD-090.dwg](examples/CD-090.dwg) | Six native faces form a 90 × 54 × 32 mm wedge with volume 106,920 mm³ |
+
+### What can be inferred
+
+- **PDF and images** support one closed orthographic profile at a time. Vector paths, including sampled Bézier curves, are preferred. Scans, JPEG, PNG and WebP use local contrast and boundary tracing. Maximum file size is 32 MiB. Image input is limited to 48 MP and analysis uses up to 2,100 pixels on the long side.
+- **Scale and depth** are estimates. Recognizable metric text, such as `120 x 72 x 8 mm`, can suggest dimensions. A matching aligned view may suggest thickness. A paper-scale PDF, a provisional photo width of 100 mm or a default thickness of 3 mm must be checked. There is no OCR for raster labels. A single view cannot determine hidden features, threads or arbitrary freeform surfaces. Clutter, leaders, overlapping projections and low contrast can produce a wrong contour. Check every cut before use.
+- **DWG** reads binary model space locally, including lines, arcs, circles, zero-width 2D polylines with bulges and simple uniform block inserts. Choose layers, units and a view. Open lines can be previewed but cannot be extruded. Native 3DFACE and triangular or quadrilateral MESH faces are read directly. When faces exist the mesh view excludes planar entities. Use STEP or IGES for ACIS 3DSOLID, curved surfaces and unsupported assemblies. DWG has a 24 MiB limit in Studio and 8 MiB in costing. Successful decoding depends on the version and entities in the file.
+
+![DWG model space alongside the extruded part](dwg-en.png)
 
 ![CutDiff comparing 6 and 8 fasteners on the FH-110 assembly](preview.png)
 
 ## Inspect 3D models
 
-**Extract the entire offline ZIP** and open `index.html` in a recent browser with WebGL 2. Keep `cad-reader.html` beside it for STEP, IGES and BREP. No server, sign-in, telemetry or remote conversion service is used. Files remain in the current tab and reloading clears them.
+Files remain in the current tab. Reloading clears the session.
 
 1. In **3D Studio**, try the synthetic FH-110 flange. Rotate with a drag, use Shift + drag to pan, or use a two-finger gesture. Arrow keys rotate by 10°, Shift + arrows by 1°. Press 0 to reset. Esc exits the expanded view.
 2. Select a component to inspect or isolate it. Explode the assembly, then choose X, Y or Z and slide the section plane. **Measure** takes two surface picks on the same revision. Snap uses the closest vertex on each hit triangle.
@@ -23,9 +50,9 @@
 | STEP / STP, IGES / IGS, BREP / BRP | Local Open CASCADE reader, tessellated to mm. BREP is assumed to use mm |
 | STL / OBJ | Mesh coordinates in mm. No external material files |
 | GLB | Static, uncompressed glTF 2.0 triangles with one internal buffer. Metres, Y up. No external URLs, animations, skins or texture loading |
-| Text DXF | A single flat profile. Direct import extrudes 3 mm. Set layers, units and thickness under **DXF & costs**, then choose **Inspect in 3D** |
+| Text DXF | A single flat profile. Direct import extrudes 3 mm. Set layers, units and thickness under **DWG/DXF costs**, then choose **Inspect in 3D** |
 
-3D limits per revision are 40 MiB, 256 parts and 400,000 triangles. DXFs have the separate limits below. The sample assemblies, dimensions and prices are fictional. STEP and IGES solids become triangle meshes. CAD constraints and manufacturing features are not reconstructed. DWG, native SolidWorks files and PDF/image reconstruction are outside this release.
+CAD and mesh limits per revision are 40 MiB, 256 parts and 400,000 triangles, subject to the separate drawing limits. The sample assemblies, dimensions and prices are fictional. STEP and IGES solids become triangle meshes. Native SolidWorks files, CAD constraints and feature history are unsupported.
 
 ### Reading the measurements
 
@@ -34,9 +61,9 @@
 - Surface area, enclosed volume and mass refer to the imported mesh. The app withholds volume and mass when it detects unmatched edges, inconsistent winding, non-manifold edges or degenerate faces. The checks do not establish a valid solid in every case. Self-intersections and overlaps between parts may still affect totals. Each body contributes its absolute signed volume and one density applies to both revisions.
 - Exploding, isolating and clipping affect viewing only. Measurements return the assembly to its original positions. Full exports exclude the visual transforms. The orthographic DXF projects silhouettes and sharp edges, including hidden lines. The section DXF contains line intersections in YZ, ZX or XY order for X, Y or Z cuts. Both are review drawings in mm.
 
-## Compare flat DXFs
+## Compare flat DWGs and DXFs
 
-Switch to **DXF & costs** for the original two-dimensional drawing review.
+Switch to **DWG/DXF costs** to compare two planar cut profiles.
 
 ![The PL-168 plate, its moved holes and revised bore](plate.png)
 
@@ -49,17 +76,17 @@ The three examples are synthetic. For the default batch of 1,000 PL-168 mounts, 
 
 ## Prepare your own drawings
 
-Open one DXF in each file slot or drop two files onto a slot. Use one XY profile per revision with one closed exterior and all through-holes. Select the cut layers explicitly for multi-layer files. Exclude borders, hidden edges, centerlines, text outlines and other projections. Confirm drawing units when unspecified.
+Open one DWG or text DXF in each file slot or drop two files onto a slot. Use one XY profile per revision with one closed exterior and all through-holes. Select the cut layers explicitly for multi-layer files. Exclude borders, hidden edges, centerlines, text outlines and other projections. Confirm drawing units when unspecified.
 
 | Supported | Scope |
 | --- | --- |
-| Text DXF | Model space at Z = 0. LINE, ARC, CIRCLE, zero-width 2D POLYLINE and LWPOLYLINE including bulges |
+| DWG or text DXF | Model space at Z = 0. LINE, ARC, CIRCLE, zero-width 2D POLYLINE and LWPOLYLINE including bulges |
 | Units | mm, cm, m, in, ft. Geometry is normalized to mm |
 | Changes | Added and removed holes, likely moves, diameter and contour changes |
 | Outputs | CSV, JSON, print to PDF, sample DXFs |
 | Input bounds | 8 MiB, 300,000 group pairs, 512 layers, 12,000 edges, 500 contours and 100,000 display points per revision |
 
-Explode blocks and convert unsupported curves before import. Binary DXF, DWG, STEP, splines, assemblies, nested islands and 3D solids are outside this version. Open, intersecting or ambiguous cutting paths can block an estimate. Text, dimensions, points and paper space are excluded. Check every layer selection against the approved drawing.
+Explode complex blocks and convert unsupported curves before import. Binary DXF, STEP, splines, assemblies, nested islands and 3D solids are outside the costing tool. DWG reader warnings, open paths, intersections or multiple views can block an estimate. Text, dimensions, points and paper space are excluded. Check every layer selection against the approved drawing.
 
 ## How to read the numbers
 
@@ -73,7 +100,7 @@ This is a review aid. Confirm manufacturability, tolerances, actual toolpaths an
 
 ## Build and verify
 
-Use Node.js 24 and npm. A clean build writes the application to `dist/index.html`, the replaceable CAD reader to `dist/cad-reader.html`, six fixtures to `dist/examples/` and the ESM library with TypeScript declarations to `dist/lib/`.
+Use Node.js 24 and npm. A clean build writes the application to `dist/index.html`, the replaceable CAD reader to `dist/cad-reader.html`, drawing fixtures to `dist/examples/` and the ESM library with TypeScript declarations to `dist/lib/`.
 
 ```sh
 npm ci
@@ -84,6 +111,10 @@ npm run verify
 ```
 
 The browser suite runs offline after setup. It tests rendered pixels, assembly interaction, measurement, distances, both languages, small screens, pricing, imports and export round trips. Set `CUTDIFF_CHROMIUM` to use an existing Chromium executable. The CAD import tests use fixtures installed with the pinned npm dependency.
+
+The drawing suite exercises native DWG files, vector and scan-only PDFs, uneven lighting, camera correction, cut depths, axial symmetry and failure cases. The generated binary tests cover AC1015, AC1018, AC1021, AC1024, AC1027 and AC1032 with simple entities. The full DWG feature set varies across writers. Sample generators in `examples/` are optional. The PDF generator uses ReportLab and the raster test uses pdftoppm.
+
+The PDF reader bundles [PDF.js](https://github.com/mozilla/pdf.js) under Apache 2.0. The native DWG worker bundles [acad-ts](https://github.com/node-projects/acad-ts) under MIT. Their license texts are available in **Licenses**. IWID's geometry, trace and reconstruction code lives in `src/geometry.ts`, `web/trace.ts` and `web/restore.ts`.
 
 ### Library example
 

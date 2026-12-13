@@ -19,6 +19,7 @@ import { demos } from './examples.ts';
 import { ko, safe, t } from './report.ts';
 import { fmt } from './view.ts';
 import type { Field } from './spatial.ts';
+import { provenance, recover, recoverable, sampleSheet } from './recover.ts';
 
 const el = (s: string) => document.getElementById(s)!;
 const btn = (s: string) => el(s) as HTMLButtonElement;
@@ -199,8 +200,14 @@ async function read(files: File[], slot: number) {
   try {
     const result: Item3[] = [];
     for (const f of files) {
-      const model = await openModel(f, token.signal);
+      const model = recoverable.test(f.name)
+        ? await recover(f, token.signal)
+        : await openModel(f, token.signal);
       if (token.signal.aborted) return;
+      if (!model) {
+        warn();
+        return;
+      }
       result.push(model);
     }
     if (files.length === 1 && !example) {
@@ -213,8 +220,8 @@ async function read(files: File[], slot: number) {
     if (result.some((p) => p.format === 'DXF'))
       warn(
         t(
-          'DXF는 3 mm로 돌출했습니다. 여러 레이어 선택과 두께 설정은 DXF 원가 비교에서 조정하세요.',
-          'DXF uses 3 mm. Use DXF & costs to choose layers and thickness.',
+          'DXF는 3 mm로 돌출했습니다. 여러 레이어 선택과 두께 설정은 DWG·DXF 원가에서 조정하세요.',
+          'DXF uses 3 mm. Use DWG/DXF costs to choose layers and thickness.',
         ),
       );
   } catch (e) {
@@ -380,6 +387,13 @@ export function sync() {
       ),
     );
   set('alert3', problem);
+  const details = items
+    .map((item, i) =>
+      item.reconstruction ? label(i) + ' · ' + provenance(item.reconstruction) : '',
+    )
+    .filter(Boolean);
+  show('origin3', !!details.length);
+  set('origin3', details.join('   /   '));
   summary3();
   tools();
 }
@@ -470,10 +484,17 @@ function edit(reset: boolean) {
   }
 }
 export function initStudio() {
+  const file = inp('restoreInput');
+  on('startRestore', () => file.click());
+  file.onchange = () => {
+    void read([...(file.files ?? [])], example || items.length === 2 ? 0 : 1);
+    file.value = '';
+  };
+  on('tryRestore', () => void read([sampleSheet()], example || items.length === 2 ? 0 : 1));
   for (const i of [0, 1]) {
     const e = el('open' + label(i)),
       f = inp('input' + label(i));
-    f.accept = extensions;
+    f.accept = extensions + ',' + file.accept;
     e.onclick = () => f.click();
     f.onchange = () => {
       void read([...(f.files ?? [])], i);
@@ -608,13 +629,14 @@ export function initStudio() {
 function report3() {
   return {
     tool: 'IWID CutDiff',
-    version: '0.2.0',
+    version: '0.3.0',
     units: 'mm',
     densityGcm3: density,
     registration: state.center ? 'bounds center' : 'origin',
     models: items.map((m, i) => ({
       name: m.name,
       format: m.format,
+      reconstruction: m.reconstruction,
       ...stats[i],
       massG: mass(stats[i].volume),
     })),
@@ -641,10 +663,20 @@ function report3() {
 function print3() {
   const r = report3();
   el('paper3').innerHTML =
-    '<h1>IWID / CutDiff 0.2.0 · ' +
+    '<h1>IWID / CutDiff 0.3.0 · ' +
     t('3D 형상 검토서', '3D inspection') +
     '</h1>' +
-    items.map((v, i) => '<p>' + label(i) + ' · ' + safe(v.name) + '</p>').join('') +
+    items
+      .map(
+        (v, i) =>
+          '<p>' +
+          label(i) +
+          ' · ' +
+          safe(v.name) +
+          (v.reconstruction ? ' · ' + safe(provenance(v.reconstruction)) : '') +
+          '</p>',
+      )
+      .join('') +
     '<p>' +
     r.densityGcm3 +
     ' g/cm³ · ' +
@@ -709,14 +741,26 @@ export function tools3(action: 'help' | 'export') {
     set('dialogTitle', t('3D 검사실 사용법', 'Using 3D Studio'));
     p(
       t(
+        'PDF·JPG·PNG·WebP에서 닫힌 외곽선과 관통부를 찾아 판재 또는 가로축 대칭 부품으로 복원합니다. PDF·사진은 최대 32 MiB입니다. 사진은 두 점의 길이로 보정하고 두께를 확인하세요. 이미지 속 글자를 자동으로 읽지 않습니다.',
+        'Recover a plate or symmetric shaft from a closed outline in PDF, JPEG, PNG or WebP up to 32 MiB. Calibrate a known length on photos and verify thickness. Image text is not read.',
+      ),
+    );
+    p(
+      t(
+        'DWG는 모델 공간의 평면 절단선과 3DFACE, 삼각형·사각형 메시를 읽습니다. 3D 솔리드는 STEP 또는 IGES를 사용하세요. DWG는 3D 검사실 24 MiB, 원가 비교 8 MiB까지 열 수 있습니다.',
+        'DWG reads planar cuts, 3DFACE and triangle/quad meshes from model space. Use STEP or IGES for solids. DWG limits are 24 MiB in Studio and 8 MiB in costs.',
+      ),
+    );
+    p(
+      t(
         '파일 한 개 또는 두 개를 열거나 작업 영역에 놓으세요. 첫 파일은 A가 됩니다. 두 번째 파일은 B에 엽니다. STEP, IGES, BREP, STL, OBJ와 비압축 정적 GLB는 각 40 MiB까지 지원합니다.',
         'Open one or two files, or drop them on the scene. The first replaces the demo as A. Open the next in B. STEP, IGES, BREP, STL, OBJ and static uncompressed GLB up to 40 MiB each.',
       ),
     );
     p(
       t(
-        '텍스트 DXF는 3 mm 두께로 열립니다. 두께, 단위와 레이어를 선택하려면 DXF 원가 비교에서 두 파일을 열고 3D 검사실로 보내세요.',
-        'Text DXFs open at 3 mm. Use DXF & costs to choose layers, units and thickness for a pair.',
+        '텍스트 DXF는 3 mm 두께로 열립니다. 두께, 단위와 레이어를 선택하려면 DWG·DXF 원가에서 두 파일을 열고 3D 검사실로 보내세요.',
+        'Text DXFs open at 3 mm. Use DWG/DXF costs to choose layers, units and thickness for a pair.',
       ),
     );
     p(
@@ -748,8 +792,8 @@ export function tools3(action: 'help' | 'export') {
     set('dialogTitle', t('3D 내보내기', 'Export 3D'));
     p(
       t(
-        '적용한 치수로 전체 형상을 저장합니다. STL은 mm, GLB는 m입니다. 단면 DXF에는 표시한 평면의 교선이 들어갑니다.',
-        'Exports use the resized whole model. STL in mm, GLB in metres. Section DXF contains plane intersections.',
+        '적용한 치수로 전체 형상을 저장합니다. STL은 mm, GLB는 m입니다. 복원 근거는 JSON에 포함됩니다. 가공 전 원본을 대조하세요.',
+        'Exports use the resized whole model. STL in mm, GLB in metres. JSON includes reconstruction details. Check against the original before fabrication.',
       ),
     );
     p(

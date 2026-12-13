@@ -91,6 +91,16 @@ function stitch(edges: Edge[]): Edge[][] {
 }
 
 export function measure(drawing: Drawing, opts: { layers?: string[]; unit?: Unit } = {}): Part {
+  const views = measureViews(drawing, opts);
+  requireThat(views.length === 1, 'Select one part and one projection');
+  return views[0];
+}
+
+/** Separate disjoint drawing views for interactive review. Quoting still requires a single part. */
+export function measureViews(
+  drawing: Drawing,
+  opts: { layers?: string[]; unit?: Unit } = {},
+): Part[] {
   const unit = opts.unit ?? drawing.unit;
   requireThat(unit, 'Select drawing units');
   const layers = [...new Set(opts.layers ?? drawing.layers.keys())];
@@ -127,35 +137,41 @@ export function measure(drawing: Drawing, opts: { layers?: string[]; unit?: Unit
     })
     .sort((a, b) => b.contour.area - a.contour.area);
   requireThat(shapes.length, 'No closed contour');
-  const outer = shapes[0];
-  for (let i = 1; i < shapes.length; i++) {
+  const groups = new Map<number, Contour[]>();
+  for (let i = 0; i < shapes.length; i++) {
     const { polygon, contour } = shapes[i];
+    let owner = i;
     for (let j = 0; j < i; j++) {
       const parent = shapes[j].polygon;
-      if (!parent.box.intersect(polygon.box) && j > 0) continue;
+      if (!parent.box.intersect(polygon.box)) continue;
       requireThat(!parent.intersect(polygon).length, 'Touching, duplicate or overlapping contours');
       const inside = parent.contains(contour.edges[0].start);
-      if (j === 0) requireThat(inside, 'Select one part and one projection');
-      else requireThat(!inside, 'Nested island inside a hole');
+      if (inside) {
+        requireThat(owner === i && !shapes[j].contour.hole, 'Nested island inside a hole');
+        owner = j;
+      }
     }
-    contour.hole = true;
+    contour.hole = owner !== i;
+    if (!groups.has(owner)) groups.set(owner, []);
+    groups.get(owner)!.push(contour);
   }
-  const contours = shapes.map((o) => o.contour);
-  const area = contours.reduce((sum, c) => sum + (c.hole ? -c.area : c.area), 0);
-  const { xmin, xmax, ymin, ymax } = outer.contour.bounds;
-  requireThat(area > 1e-7, 'Non-positive net area');
-  return {
-    contours,
-    width: xmax - xmin,
-    height: ymax - ymin,
-    area,
-    length: contours.reduce((sum, c) => sum + c.length, 0),
-    unit,
-    layers,
-    otherLayers: Array.from(drawing.layers.keys()).filter((l) => !layers.includes(l)),
-    annotations: drawing.annotations,
-    paperSpace: drawing.paperSpace,
-  };
+  return Array.from(groups.values(), (contours) => {
+    const area = contours.reduce((sum, c) => sum + (c.hole ? -c.area : c.area), 0);
+    const { xmin, xmax, ymin, ymax } = contours[0].bounds;
+    requireThat(area > 1e-7, 'Non-positive net area');
+    return {
+      contours,
+      width: xmax - xmin,
+      height: ymax - ymin,
+      area,
+      length: contours.reduce((sum, c) => sum + c.length, 0),
+      unit,
+      layers,
+      otherLayers: Array.from(drawing.layers.keys()).filter((l) => !layers.includes(l)),
+      annotations: drawing.annotations,
+      paperSpace: drawing.paperSpace,
+    };
+  });
 }
 
 function divisions(e: Edge) {
