@@ -26,6 +26,8 @@ try {
     if (/^https?:/.test(r.url())) requests.push(r.url());
   });
   await page.goto(pathToFileURL('dist/index.html').href);
+  await $('#viewport3 canvas').waitFor();
+  await $('#go2').click();
   assert.equal(await $('#count').textContent(), '5');
   assert.match(await $('#summary').innerText(), /162,832/);
   await page.screenshot({ path: 'test-output/desktop.png' });
@@ -59,7 +61,7 @@ try {
   assert.ok(fits, 'Rendered part outside sheet');
   await $('#demo').selectOption('0');
   await $('#lang').click();
-  assert.match(await $('main h1').innerText(), /Revision review/);
+  assert.match(await $('#drawing2 h1').innerText(), /Revision review/);
   await $('#align').selectOption('center');
   await $('#tol').selectOption('0.05');
   await $('#align').selectOption('origin');

@@ -1,7 +1,7 @@
 {
   "name": "iwid-cutdiff",
-  "version": "0.1.0",
-  "description": "Compare flat DXF revisions and estimate changes in mass, sheet demand and cutting costs locally.",
+  "version": "0.2.0",
+  "description": "Inspect 3D CAD revisions offline, measure surface deviation, export sections and compare DXF cutting costs.",
   "private": true,
   "author": "IWID",
   "type": "module",
@@ -18,12 +18,14 @@
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "tsc -p tsconfig.lib.json && node build.mjs",
-    "test:browser": "node tests/browser.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/studio.mjs",
     "verify": "npm run check && npm test && npm run build && npm run test:browser"
   },
   "dependencies": {
     "@flatten-js/core": "1.7.1",
-    "three": "0.187.0"
+    "occt-import-js": "0.0.23",
+    "three": "0.187.0",
+    "three-mesh-bvh": "0.10.1"
   },
   "devDependencies": {
     "@types/three": "0.187.0",

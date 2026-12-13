@@ -1,0 +1,286 @@
+// All analysis, file interchange and picking use right-handed millimetres with Z up.
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  ShapeUtils,
+  Vector2,
+  Vector3,
+} from 'three';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { points, type Part } from '../src/index.ts';
+
+export interface Body3 {
+  name: string;
+  xyz: Float32Array;
+  color?: number;
+}
+export interface Item3 {
+  name: string;
+  parts: Body3[];
+  format: string;
+}
+export const MAX_TRIANGLES = 400000;
+export const MAX_PARTS = 256;
+export function validate(m: Item3) {
+  const n = m.parts.reduce((s, p) => s + p.xyz.length / 9, 0);
+  if (!n || !m.parts.length || m.parts.length > MAX_PARTS || n > MAX_TRIANGLES)
+    throw Error('1–400,000 triangles · 1–256 parts');
+  for (const { xyz } of m.parts) {
+    if (xyz.length % 9 || !xyz.length || xyz.some((x) => !Number.isFinite(x) || Math.abs(x) > 1e8))
+      throw Error('Invalid mesh coordinates');
+  }
+  const box = bounds(m);
+  if (box.getSize(new Vector3()).length() < 1e-6) throw Error('No measurable geometry');
+  return m;
+}
+export function bounds(item: Item3) {
+  const box = new Box3();
+  for (const p of item.parts) box.union(new Box3().setFromArray(p.xyz));
+  return box;
+}
+export function scaled(item: Item3, factor: Vector3) {
+  const c = bounds(item).getCenter(new Vector3()).toArray(),
+    f = factor.toArray();
+  return validate({
+    ...item,
+    parts: item.parts.map((p) => ({
+      ...p,
+      xyz: p.xyz.map((x, i) => (x - c[i % 3]) * f[i % 3] + c[i % 3]),
+    })),
+  });
+}
+export function geometry(xyz: Float32Array) {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(xyz, 3));
+  g.computeVertexNormals();
+  return g;
+}
+export function triangles(g: BufferGeometry) {
+  const pos = g.getAttribute('position'),
+    index = g.getIndex();
+  const result = new Float32Array((index?.count ?? pos.count) * 3);
+  const v = new Vector3();
+  for (let i = 0; i < result.length / 3; i++)
+    v.fromBufferAttribute(pos, index ? index.getX(i) : i).toArray(result, i * 3);
+  return result;
+}
+
+// Explicit winding gives inner walls inward normals even when DXF loops arrive reversed.
+export function prism(rings: Vector2[][], height: number, bottom = 0) {
+  if (!Number.isFinite(height) || height <= 0) throw Error('Thickness must be positive');
+  const loops = rings.map((r, i) =>
+    ShapeUtils.isClockWise(r) === (i === 0) ? [...r].reverse() : [...r],
+  );
+  const faces = ShapeUtils.triangulateShape(loops[0], loops.slice(1));
+  const v = loops.flat(),
+    data = new Float32Array((faces.length + v.length) * 18);
+  let k = 0;
+  const pt = (p: Vector2, top = false) => {
+    data[k++] = p.x;
+    data[k++] = p.y;
+    data[k++] = bottom + (top ? height : 0);
+  };
+  for (const [a, b, c] of faces) {
+    pt(v[a], true);
+    pt(v[b], true);
+    pt(v[c], true);
+    pt(v[c]);
+    pt(v[b]);
+    pt(v[a]);
+  }
+  for (const r of loops)
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i],
+        b = r[(i + 1) % r.length];
+      pt(a);
+      pt(b);
+      pt(b, true);
+      pt(a);
+      pt(b, true);
+      pt(a, true);
+    }
+  return data;
+}
+export function fromPart(p: Part, t: number, name: string): Item3 {
+  const loops = p.contours.map((c) => points(c).map((q) => new Vector2(q.x, q.y)));
+  const xyz = prism(loops, t);
+  return validate({ name, format: 'DXF', parts: [{ name: 'Plate', xyz }] });
+}
+export function analyze(item: Item3) {
+  let area = 0,
+    volume = 0,
+    invalid = 0,
+    badEdges = 0,
+    count = 0;
+  const box = bounds(item),
+    dims = box.getSize(new Vector3());
+  const a = new Vector3(),
+    b = a.clone(),
+    c = a.clone(),
+    n = a.clone(),
+    v = a.clone();
+  for (const body of item.parts) {
+    const p = body.xyz,
+      origin = new Box3().setFromArray(p).getCenter(new Vector3());
+    const ids = new Map<string, number>(),
+      edges = new Map<number, number>();
+    const base = p.length / 3 + 1;
+    function vertex(i: number) {
+      const key = p[i] + ',' + p[i + 1] + ',' + p[i + 2];
+      if (!ids.has(key)) ids.set(key, ids.size);
+      return ids.get(key)!;
+    }
+    function edge(x: number, y: number) {
+      const id = Math.min(x, y) * base + Math.max(x, y);
+      // Store the first orientation, then 0 for an opposite mate. Further uses are non-manifold.
+      const dir = x < y ? 1 : -1,
+        prior = edges.get(id);
+      edges.set(id, prior === undefined ? dir : prior === -dir ? 0 : 2);
+    }
+    let signed = 0;
+    for (let i = 0; i < p.length; i += 9) {
+      a.fromArray(p, i).sub(origin);
+      b.fromArray(p, i + 3).sub(origin);
+      c.fromArray(p, i + 6).sub(origin);
+      n.subVectors(b, a).cross(v.subVectors(c, a));
+      const size = n.length() / 2;
+      if (size === 0) {
+        invalid++;
+        continue;
+      }
+      area += size;
+      signed += a.dot(n) / 6;
+      const u = vertex(i),
+        w = vertex(i + 3),
+        z = vertex(i + 6);
+      edge(u, w);
+      edge(w, z);
+      edge(z, u);
+    }
+    for (const value of edges.values()) if (value !== 0) badEdges++;
+    volume += Math.abs(signed);
+    count += p.length / 9;
+  }
+  return {
+    dims: dims.toArray(),
+    area,
+    volume: badEdges || invalid || !volume ? null : volume,
+    badEdges,
+    invalid,
+    count,
+    parts: item.parts.length,
+  };
+}
+export type Axis = 0 | 1 | 2;
+// Half-open rule: count only the edge that crosses the plane, not its on-plane neighbour.
+export function section(item: Item3, axis: Axis, level: number) {
+  const lines: number[] = [];
+  const k = (axis + 1) % 3,
+    h = (axis + 2) % 3;
+  for (const { xyz: p } of item.parts) {
+    for (let i = 0; i < p.length; i += 9) {
+      const start = lines.length;
+      for (let j = 0; j < 3; j++) {
+        const a = i + j * 3,
+          b = i + ((j + 1) % 3) * 3;
+        const d = p[a + axis] - level,
+          e = p[b + axis] - level;
+        if (d < 0 === e < 0) continue;
+        const t = d / (d - e);
+        lines.push(p[a + k] + (p[b + k] - p[a + k]) * t, p[a + h] + (p[b + h] - p[a + h]) * t);
+      }
+      if (
+        lines.length > start &&
+        Math.hypot(lines[start] - lines[start + 2], lines[start + 1] - lines[start + 3]) < 1e-8
+      )
+        lines.length = start;
+    }
+  }
+  return lines;
+}
+export function sectionDXF(lines: number[]) {
+  if (!lines.length) throw Error('Empty section');
+  const groups = [
+    '0',
+    'SECTION',
+    '2',
+    'HEADER',
+    '9',
+    '$ACADVER',
+    '1',
+    'AC1015',
+    '9',
+    '$INSUNITS',
+    '70',
+    '4',
+    '0',
+    'ENDSEC',
+    '0',
+    'SECTION',
+    '2',
+    'ENTITIES',
+  ];
+  for (let i = 0; i < lines.length; i += 4)
+    groups.push(
+      '0',
+      'LINE',
+      '8',
+      'SECTION',
+      '10',
+      String(lines[i]),
+      '20',
+      String(lines[i + 1]),
+      '11',
+      String(lines[i + 2]),
+      '21',
+      String(lines[i + 3]),
+    );
+  return groups.join('\n') + '\n0\nENDSEC\n0\nEOF\n';
+}
+export async function exportMesh(item: Item3, format: 'stl' | 'glb') {
+  const root = new Group();
+  const meshes = item.parts.map(({ xyz, name, color }) => {
+    // GLB conversion rewrites vertex coordinates. Keep the live mm model immutable.
+    const g = geometry(format === 'glb' ? xyz.slice() : xyz);
+    if (format === 'glb') {
+      // Rotate Z up to Y up without introducing near-zero drift at welded edges.
+      const pos = g.getAttribute('position');
+      for (let j = 0; j < pos.count; j++)
+        pos.setXYZ(j, pos.getX(j) * 0.001, pos.getZ(j) * 0.001, -pos.getY(j) * 0.001);
+      g.computeVertexNormals();
+    }
+    const m = new Mesh(
+      g,
+      new MeshStandardMaterial({ color: color ?? 0xb4c0cb, metalness: 0.72, roughness: 0.35 }),
+    );
+    m.name = name;
+    root.add(m);
+    return m;
+  });
+  try {
+    if (format === 'stl') return new STLExporter().parse(root, { binary: true }).buffer;
+    const out = await new GLTFExporter().parseAsync(root, { binary: true });
+    if (!(out instanceof ArrayBuffer)) throw Error('GLB encoding failed');
+    return out;
+  } finally {
+    for (const m of meshes) {
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+  }
+}
+
+// Material presets have representative densities in g/cm³. They are never inferred from files.
+export const metals = [
+  ['스테인리스', 'Stainless', 7.93, 0xc4cdd6],
+  ['탄소강', 'Steel', 7.85, 0x97a6b5],
+  ['알루미늄', 'Aluminium', 2.7, 0xd2dae1],
+  ['황동', 'Brass', 8.5, 0xdbab5c],
+  ['구리', 'Copper', 8.96, 0xd28159],
+  ['티타늄', 'Titanium', 4.51, 0x95939a],
+] as const;

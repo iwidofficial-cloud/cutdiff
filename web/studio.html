@@ -1,0 +1,237 @@
+<div class="topline">
+  <h1 data-ko="3D 형상 비교" data-en="3D inspection"></h1>
+  <div class="examples">
+    <span data-ko="예제" data-en="Sample"></span>
+    <select id="spec3" aria-label="3D sample">
+      <option
+        value="0"
+        data-ko="FH-110 · 플랜지 조립체"
+        data-en="FH-110 · Flange assembly"
+      ></option>
+      <option value="1" data-ko="PV-072 · 풀리" data-en="PV-072 · Pulley"></option>
+      <option value="2" data-ko="PL-168 · 고정판" data-en="PL-168 · Mount"></option>
+      <option value="local" disabled data-ko="내 모델" data-en="Local model"></option>
+    </select>
+  </div>
+</div>
+<div class="workspace-grid">
+  <section class="bench3">
+    <div class="sources3">
+      <button class="source3" id="openA">
+        <b>A</b
+        ><span
+          ><small data-ko="기준 모델 열기" data-en="Open original"></small
+          ><strong id="a3"></strong></span
+        ><i>＋</i>
+      </button>
+      <button id="swap3" aria-label="Swap A and B">⇄</button>
+      <button class="source3" id="openB">
+        <b>B</b
+        ><span
+          ><small data-ko="변경 모델 열기" data-en="Open revision"></small
+          ><strong id="b3"></strong></span
+        ><i>＋</i>
+      </button>
+    </div>
+    <input type="file" multiple hidden id="inputA" /><input
+      type="file"
+      multiple
+      hidden
+      id="inputB"
+    />
+    <div id="alert3" role="status"></div>
+    <div id="frame3">
+      <div class="toolbar3">
+        <div class="tog3">
+          <button data-style="metal" data-ko="실물" data-en="Surface"></button>
+          <button data-style="line" data-ko="윤곽" data-en="Edges"></button>
+          <button data-style="xray" data-ko="투시" data-en="X-ray"></button>
+          <button data-style="delta" data-ko="편차 지도" data-en="Deviation"></button>
+        </div>
+        <div class="tog3">
+          <button data-layout="pair" data-ko="나란히" data-en="Pair"></button>
+          <button data-layout="a">A</button><button data-layout="b">B</button>
+        </div>
+        <div class="tog3 tools3">
+          <button id="minus3" aria-label="Zoom out">−</button>
+          <button id="fit3" aria-label="Fit model">
+            <svg viewBox="0 0 20 20">
+              <path d="M2 7V2H7 M13 2H18V7 M18 13V18H13 M7 18H2V13" />
+              <circle cx="10" cy="10" r="3" />
+            </svg>
+          </button>
+          <button id="plus3" aria-label="Zoom in">＋</button>
+          <button id="wide3" aria-label="Expand / Esc">
+            <svg viewBox="0 0 20 20">
+              <path
+                d="M3 8V3H8 M12 3H17V8 M17 12V17H12 M8 17H3V12 M3 3L8 8 M17 3L12 8 M17 17L12 12 M3 17L8 12"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div
+        id="viewport3"
+        role="group"
+        tabindex="0"
+        aria-label="3D models · arrows, Shift, +, −, 0"
+      ></div>
+      <div id="heat3" hidden>
+        <span>0</span><i></i><span id="saturation3"></span
+        ><span data-ko="표면 거리 표본" data-en="Surface samples"></span>
+      </div>
+      <div class="base3">
+        <div class="tog3">
+          <button data-view="iso">ISO</button>
+          <button data-view="top" data-ko="평면" data-en="Top"></button>
+          <button data-view="front" data-ko="정면" data-en="Front"></button>
+          <button data-view="right" data-ko="우측" data-en="Right"></button>
+        </div>
+        <span
+          id="hint3"
+          data-ko="드래그 회전 · Shift 이동 · 휠 확대"
+          data-en="Drag to rotate · Shift to pan · Wheel to zoom"
+        ></span>
+        <button id="measure3">
+          <svg viewBox="0 0 20 20">
+            <path d="M2 12L12 2L18 8L8 18Z M5 9L8 12 M8 6L10 8 M11 3L14 6" /></svg
+          ><span data-ko="두 점 측정" data-en="Measure"></span>
+        </button>
+      </div>
+      <div id="readout3" hidden>
+        <label
+          ><input id="snap3" type="checkbox" /><span
+            data-ko="꼭짓점 맞춤"
+            data-en="Snap to vertices"
+          ></span></label
+        ><output id="distance3"></output
+        ><button id="clear3" data-ko="지우기" data-en="Clear"></button>
+      </div>
+    </div>
+    <div class="sliders3">
+      <label
+        ><span data-ko="분해" data-en="Explode"></span
+        ><input type="range" id="spread3" min="0" max="100" value="0" /><output
+          id="amount3"
+        ></output
+      ></label>
+      <label
+        ><span data-ko="단면" data-en="Section"></span
+        ><select id="section3" aria-label="Section plane">
+          <option value="off" data-ko="끄기" data-en="Off"></option>
+          <option value="0">X</option>
+          <option value="1">Y</option>
+          <option value="2">Z</option></select
+        ><input type="range" id="plane3" min="0" max="1000" value="500" /><output
+          id="level3"
+        ></output
+      ></label>
+    </div>
+  </section>
+  <div class="side3">
+    <section class="inspect3">
+      <div class="title">
+        <h2 data-ko="형상 분석" data-en="Geometry"></h2>
+        <select aria-label="Alignment" id="registration3">
+          <option value="center" data-ko="외곽 중심" data-en="Center"></option>
+          <option value="origin" data-ko="원점" data-en="Origin"></option>
+        </select>
+      </div>
+      <div id="numbers3"></div>
+      <p id="warning3" class="desc3"></p>
+    </section>
+    <section class="inspect3 delta3">
+      <div class="title">
+        <h2 data-ko="표면 편차" data-en="Surface deviation"></h2>
+        <label
+          ><span data-ko="색상 상한" data-en="Max color"></span
+          ><input type="number" min="0.0001" step="any" value="3" id="range3" />mm</label
+        >
+      </div>
+      <div id="deviation3" aria-live="polite"></div>
+      <button
+        id="compute3"
+        class="action3"
+        data-ko="양방향 편차 계산"
+        data-en="Compare both surfaces"
+      ></button>
+      <p
+        class="desc3"
+        data-ko="각 삼각형의 꼭짓점과 중심에서 상대 표면까지의 최단 거리를 계산합니다. 표본 최댓값은 실제 최대 편차와 다를 수 있습니다."
+        data-en="Samples at each triangle’s corners and center measure the distance to the other surface. Peaks can miss differences between samples."
+      ></p>
+    </section>
+  </div>
+</div>
+<div class="more3">
+  <section class="inspect3">
+    <div class="title">
+      <h2 data-ko="부품 구성" data-en="Assembly"></h2>
+      <div class="choose3"><button data-side3="0">A</button><button data-side3="1">B</button></div>
+    </div>
+    <div class="select3">
+      <select id="body3" aria-label="Component"></select
+      ><button id="solo3" data-ko="단독 보기" data-en="Isolate"></button>
+    </div>
+    <div id="part3"></div>
+    <p
+      class="desc3"
+      data-ko="모델에서 부품을 선택할 수도 있습니다. 분해와 단면은 전체 형상의 치수와 내보내기에 영향을 주지 않습니다."
+      data-en="Pick a part in the scene. Section and exploded views preserve dimensions and full model exports."
+    ></p>
+  </section>
+  <section class="inspect3">
+    <div class="title">
+      <h2><b id="edit3"></b> <span data-ko="치수 조정" data-en="Size"></span></h2>
+      <button id="reset3" data-ko="원래 치수" data-en="Restore size"></button>
+    </div>
+    <form id="dimensions3">
+      <div class="dims3">
+        <label>X · mm<input type="number" required min=".0001" step="any" id="x3" /></label>
+        <label>Y · mm<input type="number" required min=".0001" step="any" id="y3" /></label>
+        <label>Z · mm<input type="number" required min=".0001" step="any" id="z3" /></label>
+      </div>
+      <div class="scale3">
+        <label
+          ><input type="checkbox" checked id="lock3" /><span
+            data-ko="비율 유지"
+            data-en="Lock ratio"
+          ></span
+        ></label>
+        <button type="submit" class="apply3" data-ko="치수 적용" data-en="Resize"></button>
+      </div>
+    </form>
+    <p
+      class="desc3"
+      data-ko="STL·OBJ 좌표는 mm 기준입니다. 선택한 모델 전체를 외곽 중심 기준으로 조정합니다."
+      data-en="STL and OBJ use mm. Sizes apply to the whole selected revision about its center."
+    ></p>
+  </section>
+  <section class="inspect3">
+    <div class="title">
+      <h2 data-ko="소재와 표면" data-en="Material & finish"></h2>
+      <span>g/cm³</span>
+    </div>
+    <label class="mat3"
+      ><span data-ko="소재" data-en="Material"></span
+      ><select id="alloy3"></select
+    ></label>
+    <label class="mat3"
+      ><span data-ko="마감" data-en="Finish"></span
+      ><select id="finish3">
+        <option value="0.30" data-ko="정밀 가공" data-en="Machined"></option>
+        <option value="0.13" data-ko="광택" data-en="Polished"></option>
+        <option value="0.60" data-ko="무광" data-en="Matte"></option></select
+    ></label>
+    <p
+      class="desc3"
+      data-ko="두 모델에 같은 밀도를 적용한 검토용 중량입니다. 조립품의 겹침과 빈 공간은 별도로 대조하세요."
+      data-en="Mass uses one density for both models. Check assembly overlaps and cavities separately."
+    ></p>
+  </section>
+</div>
+<footer>
+  <strong>IWID <span>/</span> CutDiff &nbsp; 0.2.0</strong
+  ><span>STEP · IGES · BREP · STL · OBJ · GLB · DXF</span>
+  <button id="licenses3" data-ko="라이선스" data-en="Licenses"></button>
+</footer>

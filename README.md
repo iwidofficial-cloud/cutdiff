@@ -1,14 +1,44 @@
-# CutDiff
+# CutDiff 0.2 · IWID
 
-**Compare two DXF revisions and see what changed on the shop floor.** Inspect a moved hole, check how many sheets the next batch needs and see the cost of an extra cut. Run everything locally in a browser.
+**Compare two CAD revisions on your own machine.** Rotate assemblies together, inspect a cross section, measure a gap and find where two surfaces differ. For flat DXFs, trace a moved hole through to the plate order and cutting cost.
 
 [Download for offline use](https://github.com/iwidofficial-cloud/cutdiff/releases/latest) · [한국어 사용법](README.ko.md) · [MIT](LICENSE) · [IWID](https://iwid.kr/)
 
-![CutDiff showing the revised bore, two moved holes and two new holes on a sample plate](preview.png)
+![CutDiff comparing 6 and 8 fasteners on the FH-110 assembly](preview.png)
 
-## Try it
+## Inspect 3D models
 
-Download the **CutDiff offline ZIP** from Releases, extract it and open `index.html` in a recent desktop browser. No install, account or server is required. There is no analytics client or remote geometry service. The app works offline and keeps your inputs in tab memory. Reloading clears the session.
+**Extract the entire offline ZIP** and open `index.html` in a recent browser with WebGL 2. Keep `cad-reader.html` beside it for STEP, IGES and BREP. No server, sign-in, telemetry or remote conversion service is used. Files remain in the current tab and reloading clears them.
+
+1. In **3D Studio**, try the synthetic FH-110 flange. Rotate with a drag, use Shift + drag to pan, or use a two-finger gesture. Arrow keys rotate by 10°, Shift + arrows by 1°. Press 0 to reset. Esc exits the expanded view.
+2. Select a component to inspect or isolate it. Explode the assembly, then choose X, Y or Z and slide the section plane. **Measure** takes two surface picks on the same revision. Snap uses the closest vertex on each hit triangle.
+3. Choose **Deviation** to map the distance between surfaces. Compare **A → B** and **B → A**. Dashed rings indicate peak samples. The color ceiling changes the display scale. Blue indicates a small distance and red indicates the ceiling or greater.
+4. Open one local model to replace the example with A. Add B in the second slot or drop a pair together. Check the size, material density and alignment before interpreting results. Resizing changes only the selected copy in memory. Restore size returns to the imported dimensions.
+5. Export the resized model as binary STL (mm convention) or GLB (metres, Y up), an orthographic DXF with three layers, or a section DXF. Reports include PNG, CSV, JSON and printing to PDF. Check file and component names before sharing.
+
+![Unsigned distances on both versions of the flange](deviation.png)
+
+| Input | Interpretation |
+| --- | --- |
+| STEP / STP, IGES / IGS, BREP / BRP | Local Open CASCADE reader, tessellated to mm. BREP is assumed to use mm |
+| STL / OBJ | Mesh coordinates in mm. No external material files |
+| GLB | Static, uncompressed glTF 2.0 triangles with one internal buffer. Metres, Y up. No external URLs, animations, skins or texture loading |
+| Text DXF | A single flat profile. Direct import extrudes 3 mm. Set layers, units and thickness under **DXF & costs**, then choose **Inspect in 3D** |
+
+3D limits per revision are 40 MiB, 256 parts and 400,000 triangles. DXFs have the separate limits below. The sample assemblies, dimensions and prices are fictional. STEP and IGES solids become triangle meshes. CAD constraints and manufacturing features are not reconstructed. DWG, native SolidWorks files and PDF/image reconstruction are outside this release.
+
+### Reading the measurements
+
+- Registration keeps the original coordinates or translates B to match the bounding-box center of A. Orient both files the same way before comparison.
+- The deviation worker uses a triangle hierarchy and queries the nearest surface for three vertices and a centroid per triangle in both directions. This is unsigned, includes repeated vertices, and weights samples equally. Interpolated colors take the larger of the corner and centroid distance at each corner. A small feature between samples can be missed. These figures are for review, not tolerance certification.
+- Surface area, enclosed volume and mass refer to the imported mesh. The app withholds volume and mass when it detects unmatched edges, inconsistent winding, non-manifold edges or degenerate faces. The checks do not establish a valid solid in every case. Self-intersections and overlaps between parts may still affect totals. Each body contributes its absolute signed volume and one density applies to both revisions.
+- Exploding, isolating and clipping affect viewing only. Measurements return the assembly to its original positions. Full exports exclude the visual transforms. The orthographic DXF projects silhouettes and sharp edges, including hidden lines. The section DXF contains line intersections in YZ, ZX or XY order for X, Y or Z cuts. Both are review drawings in mm.
+
+## Compare flat DXFs
+
+Switch to **DXF & costs** for the original two-dimensional drawing review.
+
+![The PL-168 plate, its moved holes and revised bore](plate.png)
 
 1. Open **PL-168**. Click **Diameter** to see the 34 mm bore grow to 42 mm. Click either **Likely move** to isolate a change in position.
 2. Switch between overlay, side-by-side, 3D and stock views. Drag or pinch to inspect details. The two 3D parts share one camera and thickness.
@@ -43,7 +73,7 @@ This is a review aid. Confirm manufacturability, tolerances, actual toolpaths an
 
 ## Build and verify
 
-Use Node.js 24 and npm. A clean build writes the self-contained application to `dist/index.html`, six fixtures to `dist/examples/` and the ESM library with TypeScript declarations to `dist/lib/`.
+Use Node.js 24 and npm. A clean build writes the application to `dist/index.html`, the replaceable CAD reader to `dist/cad-reader.html`, six fixtures to `dist/examples/` and the ESM library with TypeScript declarations to `dist/lib/`.
 
 ```sh
 npm ci
@@ -53,7 +83,7 @@ npx playwright install chromium
 npm run verify
 ```
 
-The browser suite runs offline after setup. It covers file import, layer choice, invalid-input recovery, 3D interaction, sheet placement, report downloads, both interface languages and five viewport widths. Set `CUTDIFF_CHROMIUM` to use an existing Chromium executable.
+The browser suite runs offline after setup. It tests rendered pixels, assembly interaction, measurement, distances, both languages, small screens, pricing, imports and export round trips. Set `CUTDIFF_CHROMIUM` to use an existing Chromium executable. The CAD import tests use fixtures installed with the pinned npm dependency.
 
 ### Library example
 
@@ -77,4 +107,4 @@ console.log(review.changes.length, Math.round(delta)) // 5 162832
 
 Use a small synthetic DXF and include units, selected layers, expected dimensions and a regression test. Keep proprietary drawings, customer data and real quotations out of issues and pull requests.
 
-Copyright © 2026 IWID. The [MIT license](LICENSE) covers the code. The offline application includes notices for bundled dependencies under **Licenses**.
+Copyright © 2026 IWID. The [MIT license](LICENSE) covers the IWID code. The optional CAD reader uses **Open CASCADE Technology** and **occt-import-js** under LGPL 2.1. [Reader notices, source and replacement instructions](CAD-READER.md) accompany the release. See **Licenses** in the app for bundled dependencies.

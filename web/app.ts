@@ -25,6 +25,8 @@ import {
   t,
 } from './report.ts';
 import { createSolids } from './solid.ts';
+import { fromPart } from './mesh.ts';
+import { initStudio, inStudio, installModels, sync, tools3, workspace } from './studio.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const sel = (id: string) => byId<HTMLSelectElement>(id);
@@ -326,7 +328,9 @@ function rebuild() {
   byId('batch').textContent = model?.estimates
     ? fmt(model.terms!.quantity, 0) + t('개 · KRW', ' pcs · KRW')
     : '';
-  byId<HTMLButtonElement>('export').disabled = !model?.estimates;
+  if (!inStudio()) byId<HTMLButtonElement>('export').disabled = !model?.estimates;
+  byId<HTMLButtonElement>('bridge3').disabled =
+    !model?.terms || sources.filter((s) => s.sample).length === 1;
   byId('paper').innerHTML = model?.estimates
     ? printReport(
         model,
@@ -577,6 +581,7 @@ function save(name: string, type: string, data: string) {
   setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
 byId('export').onclick = () => {
+  if (inStudio()) return tools3('export');
   if (!model?.estimates) return;
   const m = model,
     names = sources.map((s) => s.name);
@@ -604,6 +609,7 @@ byId('export').onclick = () => {
       );
 };
 byId('help').onclick = () => {
+  if (inStudio()) return tools3('help');
   dialog(t('CutDiff 사용법', 'Using CutDiff'));
   message(
     t(
@@ -670,7 +676,26 @@ byId('lang').onclick = () => {
   setLanguage(!ko);
   translate();
   rebuild();
+  if (inStudio()) sync();
+};
+byId('go2').onclick = () => {
+  workspace(false);
+  rebuild();
+};
+byId('go3').onclick = () => workspace(true);
+byId('bridge3').onclick = () => {
+  if (!model?.terms) return;
+  try {
+    const thickness = model.terms.thickness;
+    const pair = model.pair.map((p, i) => fromPart(p, thickness, sources[i].name));
+    workspace(true);
+    installModels(pair);
+    byId('studio3').scrollIntoView({ block: 'start' });
+  } catch (e) {
+    byId('notice').textContent = localError(err(e));
+  }
 };
 translate();
 resetTerms();
 loadDemo(0);
+window.addEventListener('load', () => requestAnimationFrame(initStudio));

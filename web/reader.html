@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CutDiff · Local CAD reader</title>
+<!-- occt-import-js 0.0.23 and Open CASCADE Technology 7.6.1, LGPL 2.1. See CAD-READER.md. -->
+<script>
+  window.addEventListener('message', function receive(event) {
+    if (event.source !== parent || !event.ports[0] || !['step','iges','brep'].includes(event.data?.kind)) return;
+    window.removeEventListener('message', receive);
+    const port = event.ports[0];
+    const source = /*WORKER*/;
+    const url = URL.createObjectURL(new Blob([source], {type:'text/javascript'}));
+    const worker = new Worker(url);
+    worker.onmessage = e => {
+      const transfer = e.data.value?.parts.map(p=>p.xyz.buffer) || [];
+      port.postMessage(e.data, transfer);
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    };
+    worker.onerror = e => port.postMessage({error:e.message || 'CAD worker failed'});
+    worker.postMessage(event.data,[event.data.bytes]);
+  });
+</script>

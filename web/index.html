@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; worker-src blob:; frame-src 'self' file:; base-uri 'none'; form-action 'none'"
     />
     <meta name="color-scheme" content="light" />
     <title>CutDiff · IWID</title>
@@ -27,6 +27,10 @@
           </svg>
           CutDiff <span>IWID</span>
         </div>
+        <nav class="workspace3" aria-label="CutDiff">
+          <button id="go3" data-ko="3D 검사실" data-en="3D Studio"></button>
+          <button id="go2" data-ko="DXF 원가 비교" data-en="DXF & costs"></button>
+        </nav>
         <div class="actions">
           <span class="local"
             ><i></i><span data-en="On device" data-ko="내 기기에서만 처리"></span
@@ -49,7 +53,8 @@
         </div>
       </div>
     </header>
-    <main>
+    <main id="studio3"><!--STUDIO--></main>
+    <main id="drawing2" hidden>
       <div class="topline">
         <h1 data-ko="도면 변경 검토" data-en="Revision review"></h1>
         <div class="examples">
@@ -127,6 +132,7 @@
             </div>
           </div>
           <div class="subtools">
+            <button id="bridge3" data-ko="3D 검사실로 ↗" data-en="Inspect in 3D ↗"></button>
             <label
               ><span data-ko="정렬 기준" data-en="Align"></span
               ><select id="align">
@@ -248,7 +254,7 @@
         </section>
       </div>
       <footer>
-        <strong>IWID <span>/</span> CutDiff &nbsp; 0.1.0</strong
+        <strong>IWID <span>/</span> CutDiff &nbsp; 0.2.0</strong
         ><span
           data-ko="형상·원가 검토용 · 제작 전 원도면 대조 필요"
           data-en="For review only · Verify against approved drawings"
@@ -257,6 +263,7 @@
       </footer>
     </main>
     <div id="paper"></div>
+    <div id="paper3"></div>
     <dialog id="modal" aria-labelledby="dialogTitle">
       <div class="title">
         <h2 id="dialogTitle"></h2>
