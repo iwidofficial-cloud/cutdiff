@@ -1,20 +1,43 @@
-# CutDiff 0.3 · IWID
+# CutDiff 1.1.3 · IWID
 
-**Turn a drawing into a 3D model you can inspect.** Open a PDF, photograph or native DWG on your machine. Check the extracted profile against the original, correct the dimensions and compare it with a CAD revision. See how a change in a flat part affects sheet orders and cutting cost.
+**Read the drawing and rotate the part beside it.** CutDiff links dimensioned views to a 3D model, reconstructs profiles from PDFs and photos, and opens DWG locally. Compare revisions and see how a change in a flat part affects weight, sheet orders and cutting cost.
 
-[Download offline ZIP](https://github.com/iwidofficial-cloud/cutdiff/releases/download/v0.3.0/CutDiff-0.3.0-offline.zip) · [Release notes](https://github.com/iwidofficial-cloud/cutdiff/releases/tag/v0.3.0) · [한국어 사용법](README.ko.md) · [MIT](LICENSE) · [IWID](https://iwid.kr/)
+[Download offline ZIP](https://github.com/iwidofficial-cloud/cutdiff/releases/download/v1.1.3/CutDiff-1.1.3-offline.zip) · [Release notes](https://github.com/iwidofficial-cloud/cutdiff/releases/tag/v1.1.3) · [한국어 사용법](README.ko.md) · [MIT](LICENSE) · [IWID](https://iwid.kr/)
 
-![A PDF mounting plate next to its reconstructed 3D model with seven openings](restore-en.png)
+![PG-140 planetary assembly with a linked top drawing and 3D model](preview.png)
 
-**Extract the entire ZIP**, open `index.html` in a current WebGL 2 browser and choose **Try sample**. Page 1 is a 120 × 72 × 8 mm plate. Page 2 is a stepped shaft. Drag to rotate either preview. The example uses the same local reader as your files. Keep `cad-reader.html` alongside the app for STEP, IGES and BREP. No account, remote conversion or installation is needed.
+**Extract the entire ZIP** and open `index.html` in a current WebGL 2 browser. Keep `cad-reader.html` alongside the app for STEP, IGES and BREP. No account, remote conversion or installation is needed.
+
+## Explore a design
+
+The PG-140 example opens with three planets in A and four in B. **Run gears** drives a 24-tooth sun inside a stationary 72-tooth ring. Four turns of the sun produce one turn of the carrier. This synthetic example illustrates motion only. Measurements and geometry exports use the rest position.
+
+| Task | Controls |
+| --- | --- |
+| Check one revision | In **Drawing + 3D**, choose **Original A** or **Revision B** to update both panes. On a phone the drawing sits above the model. |
+| Find a component | Pick an edge or click a solid to highlight its counterpart. **Isolate** refits both views. Drag the drawing to pan and use the wheel or +/− buttons to zoom. Press Home to fit. |
+| Inspect the inside | Select Top, Front or Right and toggle **Hidden lines**. Drag a section plane to see its section drawing and the cut model at the same position. |
+| Compare revisions | **Pair** links two cameras. **Wipe** shows both revisions at one camera position. Drag the divider or use its arrow keys. |
+| Take a drawing away | **3 views SVG** saves a dimensioned review sheet of the current model or isolated part. The export menu includes a combined drawing and 3D PNG, and a CSV of openings for extruded plates. |
+
+![Plan section and 3D cut of the planetary gear at the same height](section-drawing.png)
+
+The sheet shows overall dimensions in mm at the assembled position. Views are independently fitted. Do not scale the print. Visibility uses an approximate depth buffer and hatching requires closed, unambiguous loops. Check closely spaced features against the source. Isolate a component if the drawing exceeds the projection budget.
 
 ## From drawing to 3D
+
+**Try sample** opens a PDF. Page 1 is a 120 × 72 × 8 mm plate. Page 2 is a stepped shaft. The example uses the same local reader as your files.
+
+![A PDF mounting plate next to its reconstructed 3D model with seven openings](restore-en.png)
 
 1. Choose **PDF · Photo · DWG → 3D**, drop files on the scene, or use the A and B slots. Select a PDF page and a closed outline. Teal traces the outside and orange marks the proposed through cuts.
 2. For a photo, use **Perspective** to pick the four corners of a rectangle clockwise from the top left. Enter its actual width divided by height if known. **Crop** isolates a view with white space around it. Leave a margin around the part. Cropping and rectification switch to raster processing.
 3. **Calibrate** by picking two points a known distance apart, or enter the overall width in mm. Check thickness separately. The source below each number indicates whether it came from dimension text, the printed page, a side view, drawing units or manual input.
 4. Exclude spurious holes by tapping them. Use **Adjust individual cut depths** for flat-bottomed pockets measured from the top. Purple indicates a pocket. Use **Revolve shaft** for a horizontal symmetric side profile without internal cuts.
-5. Choose **Open in 3D Studio** and add a revision in B. Export STL, GLB, sections or a report. JSON records the input type, page, selected view, dimension sources and pocket depths when applicable. The optional profile DXF is a flat outline. Pockets disable that download to avoid losing depth.
+5. On a plate, expand **Add or edit circular holes**, choose a circle or pick a new centre on the outline preview. Enter X and Y from the lower left of the outer bounds, and a diameter in mm. Failed edits retain the last valid profile. Calibrate first. Changing the width rescales the holes, and retracing resets edits.
+6. Choose **Open in 3D Studio** and add a revision in B. Switch to **Source** to check the original PDF page or photo. It stays in the current tab. Choosing **Source + 3D** for PNG export includes the entire source image. Review the file before sharing. JSON records the input type, page, selected view, dimension sources and pocket depths. Pockets disable flat profile DXF export to avoid losing depth.
+
+The SVG schedule and opening CSV use the final plate geometry. H numbers match the top view for up to 20 openings. Larger sets use the table alone. Centres and sizes refer to each opening's bounding box. THRU means through the plate. Other depths start at the top face.
 
 | Synthetic input in `examples/` | Expected result |
 | --- | --- |
@@ -31,17 +54,21 @@
 
 ![DWG model space alongside the extruded part](dwg-en.png)
 
-![CutDiff comparing 6 and 8 fasteners on the FH-110 assembly](preview.png)
+![The FH-110 flange shown in drawing and 3D, with six fasteners in A](flange-drawing.png)
 
 ## Inspect 3D models
 
 Files remain in the current tab. Reloading clears the session.
+
+The offline ZIP includes both static PG-140 GLBs and dimensioned FH-110-A and CD-120 SVG sheets under `examples`. Choose the built-in PG-140 sample to run its mechanism.
 
 1. In **3D Studio**, try the synthetic FH-110 flange. Rotate with a drag, use Shift + drag to pan, or use a two-finger gesture. Arrow keys rotate by 10°, Shift + arrows by 1°. Press 0 to reset. Esc exits the expanded view.
 2. Select a component to inspect or isolate it. Explode the assembly, then choose X, Y or Z and slide the section plane. **Measure** takes two surface picks on the same revision. Snap uses the closest vertex on each hit triangle.
 3. Choose **Deviation** to map the distance between surfaces. Compare **A → B** and **B → A**. Dashed rings indicate peak samples. The color ceiling changes the display scale. Blue indicates a small distance and red indicates the ceiling or greater.
 4. Open one local model to replace the example with A. Add B in the second slot or drop a pair together. Check the size, material density and alignment before interpreting results. Resizing changes only the selected copy in memory. Restore size returns to the imported dimensions.
 5. Export the resized model as binary STL (mm convention) or GLB (metres, Y up), an orthographic DXF with three layers, or a section DXF. Reports include PNG, CSV, JSON and printing to PDF. Check file and component names before sharing.
+
+The **review threshold** changes counts without recomputing the surface distances. The three bands count samples up to the threshold, above it through twice the threshold, and beyond twice the threshold. P95 is the nearest-rank 95th percentile. The percentages count samples, including shared vertices, and cannot establish surface area coverage or manufacturing acceptance.
 
 ![Unsigned distances on both versions of the flange](deviation.png)
 
@@ -110,7 +137,7 @@ npx playwright install chromium
 npm run verify
 ```
 
-The browser suite runs offline after setup. It tests rendered pixels, assembly interaction, measurement, distances, both languages, small screens, pricing, imports and export round trips. Set `CUTDIFF_CHROMIUM` to use an existing Chromium executable. The CAD import tests use fixtures installed with the pinned npm dependency.
+The four browser suites run offline after setup. They test linked drawings, component picking, section hatching, motion, rendered pixels, measurement, distance bands, both languages, small screens, pricing, imports and export round trips. Set `CUTDIFF_CHROMIUM` to use an existing Chromium executable. The CAD import tests use fixtures installed with the pinned npm dependency.
 
 The drawing suite exercises native DWG files, vector and scan-only PDFs, uneven lighting, camera correction, cut depths, axial symmetry and failure cases. The generated binary tests cover AC1015, AC1018, AC1021, AC1024, AC1027 and AC1032 with simple entities. The full DWG feature set varies across writers. Sample generators in `examples/` are optional. The PDF generator uses ReportLab and the raster test uses pdftoppm.
 

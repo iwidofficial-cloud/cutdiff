@@ -14,11 +14,13 @@ import {
 } from './mesh.ts';
 import { specimen } from './models.ts';
 import { drawingDXF } from './projection.ts';
+import { createBoard, reviewPNG } from './board.ts';
+import { sheetSVG, openingCSV } from './draft.ts';
 import { createStage, type Display, type Pick } from './scene.ts';
 import { demos } from './examples.ts';
 import { ko, safe, t } from './report.ts';
 import { fmt } from './view.ts';
-import type { Field } from './spatial.ts';
+import { bandStats, type Field } from './spatial.ts';
 import { provenance, recover, recoverable, sampleSheet } from './recover.ts';
 
 const el = (s: string) => document.getElementById(s)!;
@@ -40,7 +42,7 @@ const label = (i: number) => (i ? 'B' : 'A');
 const dimensions = ['x3', 'y3', 'z3'].map(inp);
 const stage = el('viewport3');
 const state: Display = {
-  layout: 'pair',
+  layout: 'drawing',
   style: 'metal',
   finish: 0.3,
   metal: null,
@@ -56,6 +58,40 @@ const state: Display = {
   tolerance: 3,
 };
 let view: ReturnType<typeof createStage> | undefined;
+let board: ReturnType<typeof createBoard> | undefined;
+let animation = 0;
+let threshold = 0.1;
+function stopDrive() {
+  if (!animation) return;
+  cancelAnimationFrame(animation);
+  animation = 0;
+  view?.drive(null);
+  pressed(btn('mechanism'), false);
+  set('mechanism', t('기어 구동', 'Run gears'));
+}
+function play() {
+  if (animation) {
+    stopDrive();
+    return;
+  }
+  if (!view || !items.every((item) => item.parts.some((p) => p.motion))) return;
+  state.isolate = state.focus = -1;
+  state.measure = false;
+  state.cut = null;
+  sel('section3').value = 'off';
+  clearMarks();
+  resetSpread();
+  style('metal');
+  const start = performance.now();
+  function draw(time: number) {
+    if (!animation) return;
+    view?.drive((time - start) * 0.00023);
+    animation = requestAnimationFrame(draw);
+  }
+  pressed(btn('mechanism'), true);
+  set('mechanism', t('구동 종료', 'Stop motion'));
+  animation = requestAnimationFrame(draw);
+}
 let original: Item3[] = [],
   items: Item3[] = [],
   stats: ReturnType<typeof analyze>[] = [];
@@ -115,6 +151,7 @@ function readout() {
   );
 }
 function pick(p: Pick) {
+  stopDrive();
   if (state.measure) {
     if (marks.length === 2 || marks[0]?.side !== p.side) marks = [];
     marks.push(p);
@@ -143,12 +180,12 @@ export function workspace(three: boolean) {
         set('viewport3', t('WebGL 2가 필요합니다.', 'WebGL 2 is required.'));
       }
     }
-    if (!items.length) sample(0);
+    if (!items.length) sample(3);
     else {
       sync();
       view?.render();
     }
-  }
+  } else stopDrive();
 }
 function sample(n: number) {
   const pair =
@@ -169,10 +206,12 @@ export function installModels(pair: Item3[], demo = 'local') {
   replace(pair);
 }
 function replace(pair: Item3[]) {
+  stopDrive();
   resetField();
   items = pair;
   stats = pair.map(analyze);
-  state.layout = pair.length === 1 ? 'a' : 'pair';
+  state.layout = 'drawing';
+  state.split = 0.5;
   state.active = 0;
   state.focus = state.isolate = -1;
   state.explode = 0;
@@ -189,6 +228,7 @@ function replace(pair: Item3[]) {
 }
 async function read(files: File[], slot: number) {
   if (!files.length) return;
+  stopDrive();
   if (files.length > 2) {
     warn(t('파일을 한 번에 두 개까지 선택하세요.', 'Select one or two files.'));
     return;
@@ -216,6 +256,10 @@ async function read(files: File[], slot: number) {
       original[slot] = result[0];
       warn();
       replace(pair);
+      if (slot === 1) {
+        selectBody(1, -1);
+        view?.input.fit();
+      }
     } else installModels(result);
     if (result.some((p) => p.format === 'DXF'))
       warn(
@@ -254,6 +298,10 @@ function summary3() {
     '</tr>';
   const a = mass(stats[0].volume),
     b = stats[1] ? mass(stats[1].volume) : null;
+  const comparison = a !== null && b !== null;
+  const value = comparison ? b - a : a;
+  el('metric3').innerHTML =
+    `<div><span>${comparison ? t('중량 변화', 'Mass change') + ' · B − A' : t('기준 중량', 'Original mass')}</span><strong>${value === null ? '—' : fmt(value, 3, comparison)} <small>g</small></strong></div>${comparison && a > 0 ? `<b class="${b > a ? 'up' : ''}">${fmt(((b - a) / a) * 100, 2, true)}%</b>` : ''}`;
   el('numbers3').innerHTML =
     '<table><thead><tr><th>mm</th><th>A</th><th>B</th></tr></thead><tbody>' +
     names.map((s, i) => row(s, (q) => q.dims[i], 3)).join('') +
@@ -289,6 +337,21 @@ function summary3() {
   );
 }
 function updatePart() {
+  board?.(
+    items,
+    state,
+    original,
+    view && state.cut !== null ? view.slice(state.active) : undefined,
+  );
+  for (const b of all('[data-revision]')) {
+    const i = +b.dataset.revision!;
+    b.disabled = !items[i];
+    pressed(b, state.active === i);
+    el(i ? 'openB' : 'openA').classList.toggle(
+      'current3',
+      state.layout === 'drawing' && state.active === i,
+    );
+  }
   for (const b of all('[data-side3]')) {
     const i = +b.dataset.side3!;
     pressed(b, i === state.active);
@@ -314,7 +377,7 @@ function updatePart() {
   el('edit3').classList.toggle('b3', !!state.active);
   dimensions.forEach((e, i) => {
     e.disabled = s.dims[i] === 0;
-    e.value = Number(s.dims[i].toPrecision(9)).toString();
+    e.value = Number(s.dims[i].toPrecision(7)).toString();
   });
 }
 function progress3() {
@@ -342,13 +405,25 @@ function progress3() {
         .join('')
     : '';
   show('heat3', state.style === 'delta' && !!fields);
+  show('distribution', !!fields);
+  el('bandBars').innerHTML = (fields ?? [])
+    .map((f, i) => {
+      const r = bandStats(f, threshold);
+      return `<div class="bandRow"><b>${i ? 'B → A' : 'A → B'}</b><span>P95 ${fmt(r.p95, 4)} mm</span></div>
+    <div class="bandBar">${r.bins.map((n) => `<i style="width:${(100 * n) / f.samples}%"></i>`).join('')}</div>
+    <div class="bandRow"><span>${t('기준 이내 ', 'Within ')}${fmt(r.withinPercent, 2)}%</span><span>${t('초과 ', 'Over ')}${fmt(r.exceeded, 0)} / ${fmt(f.samples, 0)}</span></div>`;
+    })
+    .join('');
   set('saturation3', '≥ ' + fmt(state.tolerance, 4) + ' mm');
 }
 function tools() {
   for (const b of all('[data-layout]')) {
     pressed(b, b.dataset.layout === state.layout && state.isolate < 0);
-    b.disabled = items.length === 1 && b.dataset.layout !== 'a';
+    b.disabled = items.length === 1 && !['a', 'drawing'].includes(b.dataset.layout!);
   }
+  show('mechanism', !!view && items.every((item) => item.parts.some((p) => p.motion)));
+  pressed(btn('extent3'), !!state.dimensions);
+  btn('extent3').disabled = state.layout === 'wipe' || state.explode > 0;
   for (const b of all('[data-style]')) {
     pressed(b, b.dataset.style === state.style);
     b.disabled = b.dataset.style === 'delta' && (items.length < 2 || !!loading);
@@ -453,7 +528,7 @@ function selectBody(side: number, index: number) {
   state.active = side;
   state.focus = index;
   if (state.isolate >= 0) state.isolate = index;
-  if (state.layout !== 'pair') state.layout = side ? 'b' : 'a';
+  if (['a', 'b'].includes(state.layout)) state.layout = side ? 'b' : 'a';
   clearMarks();
   tools();
   view?.refresh();
@@ -484,6 +559,41 @@ function edit(reset: boolean) {
   }
 }
 export function initStudio() {
+  board = createBoard(save, (id) => {
+    stopDrive();
+    selectBody(state.active, id === state.focus ? -1 : id);
+  });
+  on('skin3', () => {
+    pressed(btn('skin3'), document.body.classList.toggle('light3'));
+  });
+  on('extent3', () => {
+    state.dimensions = !state.dimensions;
+    tools();
+    view?.render();
+  });
+  for (const b of all('[data-revision]'))
+    b.onclick = () => {
+      state.isolate = -1;
+      selectBody(+b.dataset.revision!, -1);
+      view?.input.fit();
+    };
+  on('mechanism', play);
+  for (const action of ['click', 'input', 'change'])
+    document.addEventListener(
+      action,
+      (e) => {
+        if (
+          animation &&
+          e.target instanceof Element &&
+          !e.target.closest('#mechanism,#viewport3,[data-view],#fit3,#minus3,#plus3,#wide3')
+        )
+          stopDrive();
+      },
+      true,
+    );
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopDrive();
+  });
   const file = inp('restoreInput');
   on('startRestore', () => file.click());
   file.onchange = () => {
@@ -533,7 +643,7 @@ export function initStudio() {
     b.onclick = () => {
       state.isolate = -1;
       state.layout = b.dataset.layout!;
-      if (state.layout !== 'pair') state.active = state.layout === 'a' ? 0 : 1;
+      if (['a', 'b'].includes(state.layout)) state.active = state.layout === 'a' ? 0 : 1;
       state.focus = -1;
       clearMarks();
       tools();
@@ -563,6 +673,7 @@ export function initStudio() {
   };
   inp('spread3').oninput = () => {
     state.explode = inp('spread3').valueAsNumber / 100;
+    btn('extent3').disabled = state.layout === 'wipe' || state.explode > 0;
     set('amount3', inp('spread3').value + '%');
     view?.refresh();
   };
@@ -578,6 +689,12 @@ export function initStudio() {
   sel('section3').onchange = plane;
   inp('plane3').oninput = plane;
   on('compute3', () => void compare3());
+  inp('band3').onchange = () => {
+    const v = inp('band3').valueAsNumber;
+    if (Number.isFinite(v) && v >= 0.0001) threshold = v;
+    inp('band3').value = String(threshold);
+    progress3();
+  };
   inp('range3').onchange = () => {
     const v = inp('range3').valueAsNumber;
     if (Number.isFinite(v) && v >= 0.0001) state.tolerance = v;
@@ -629,7 +746,7 @@ export function initStudio() {
 function report3() {
   return {
     tool: 'IWID CutDiff',
-    version: '0.3.0',
+    version: '1.1.3',
     units: 'mm',
     densityGcm3: density,
     registration: state.center ? 'bounds center' : 'origin',
@@ -637,10 +754,12 @@ function report3() {
       name: m.name,
       format: m.format,
       reconstruction: m.reconstruction,
+      openingsFromLowerLeftMm: m.openings,
       ...stats[i],
       massG: mass(stats[i].volume),
     })),
     deviation: fields?.map(({ max, rms, peak, nearest, samples }, i) => ({
+      distribution: bandStats(fields![i], threshold),
       direction: i ? 'B→A' : 'A→B',
       sampledMaxMm: max,
       rmsMm: rms,
@@ -661,9 +780,11 @@ function report3() {
   };
 }
 function print3() {
+  stopDrive();
   const r = report3();
+  const drawing = state.layout === 'drawing' ? el('draftContent').querySelector('svg') : null;
   el('paper3').innerHTML =
-    '<h1>IWID / CutDiff 0.3.0 · ' +
+    '<h1>IWID / CutDiff 1.1.3 · ' +
     t('3D 형상 검토서', '3D inspection') +
     '</h1>' +
     items
@@ -685,12 +806,21 @@ function print3() {
     state.style +
     (state.style === 'delta' ? ' · 0 – ' + state.tolerance + ' mm' : '') +
     '</p>' +
-    (view ? '<img alt="3D" src="' + view.capture() + '">' : '') +
+    (view
+      ? '<div class="printPair">' +
+        (drawing?.outerHTML ?? '') +
+        '<img alt="3D" src="' +
+        view.capture() +
+        '"></div>'
+      : '') +
     el('numbers3').innerHTML +
     '<p>' +
     safe(el('warning3').textContent ?? '') +
     '</p>' +
     el('deviation3').innerHTML +
+    (fields
+      ? '<p>' + t('검토 기준 ', 'Threshold ') + threshold + ' mm</p>' + el('bandBars').innerHTML
+      : '') +
     (r.distanceMm === null ? '' : '<p>' + safe(el('distance3').textContent ?? '') + '</p>') +
     '<p>' +
     t(
@@ -739,6 +869,18 @@ export function tools3(action: 'help' | 'export') {
   };
   if (action === 'help') {
     set('dialogTitle', t('3D 검사실 사용법', 'Using 3D Studio'));
+    p(
+      t(
+        '왼쪽 도면과 오른쪽 입체는 같은 모델입니다. 기준 A와 변경 B로 전환하세요. 왼쪽에서 투영 방향과 숨은선을 바꾸고 도면을 끌거나 확대할 수 있습니다. 3면도 SVG는 외곽 치수를 담은 검토용 도면입니다. PDF와 사진은 입력 도면에서 다시 볼 수 있습니다.',
+        'Drawing + 3D links both panes to the selected revision. Switch A/B, change projections, pan, zoom and toggle hidden edges. The SVG sheet includes overall dimensions. Choose Source to revisit a PDF page or photo.',
+      ),
+    );
+    p(
+      t(
+        '밀어서 비교에서는 중앙 경계선을 드래그하거나 방향키로 옮기세요. PG-140 기어 구동은 고정 링과 4:1 감속을 보여 주는 가상 예제입니다. 측정과 저장은 정지한 기준 위치에서 이루어집니다.',
+        'In Wipe, drag the divider or use its arrow keys. Run gears illustrates a fixed ring and 4:1 reduction in PG-140. Measurement and export use the stationary reference position.',
+      ),
+    );
     p(
       t(
         'PDF·JPG·PNG·WebP에서 닫힌 외곽선과 관통부를 찾아 판재 또는 가로축 대칭 부품으로 복원합니다. PDF·사진은 최대 32 MiB입니다. 사진은 두 점의 길이로 보정하고 두께를 확인하세요. 이미지 속 글자를 자동으로 읽지 않습니다.',
@@ -823,6 +965,17 @@ export function tools3(action: 'help' | 'export') {
         () => save(prefix + '-views.dxf', drawingDXF(m), 'image/vnd.dxf'),
         col,
       );
+      button(
+        label(i) + t(' · 치수 도면 SVG', ' · Dimension sheet SVG'),
+        () => save(prefix + '-sheet.svg', sheetSVG(m, label(i), false), 'image/svg+xml'),
+        col,
+      );
+      if (m.openings?.length)
+        button(
+          label(i) + t(' · 구멍 좌표 CSV', ' · Opening coordinates CSV'),
+          () => save(prefix + '-openings.csv', openingCSV(m), 'text/csv'),
+          col,
+        );
       if (view && state.cut !== null) {
         const axis = state.cut,
           z = view.slice(i);
@@ -840,12 +993,31 @@ export function tools3(action: 'help' | 'export') {
         a.download = 'CutDiff.png';
         a.click();
       });
+    const drawing = el('draftContent').querySelector<SVGSVGElement | HTMLCanvasElement>(
+      'svg,canvas',
+    );
+    if (view && state.layout === 'drawing' && drawing)
+      button(
+        drawing instanceof HTMLCanvasElement
+          ? t('입력 도면 + 3D · PNG', 'Source + 3D · PNG')
+          : t('도면 + 3D · PNG', 'Drawing + 3D · PNG'),
+        async () => {
+          const id = label(state.active);
+          const blob = await reviewPNG(
+            drawing,
+            view!.capture(),
+            el('drawingName').textContent ?? '',
+            id,
+          );
+          save('CutDiff-' + id + '-review.png', blob, 'image/png');
+        },
+      );
     button(t('검토 데이터 · JSON', 'Inspection · JSON'), () =>
       save('CutDiff-3D.json', JSON.stringify(report3(), null, 2), 'application/json'),
     );
     button(t('형상 수치 · CSV', 'Geometry · CSV'), () => {
       const lines = [
-        'Revision,X_mm,Y_mm,Z_mm,Surface_mm2,Volume_mm3,Mass_g,Parts,Triangles,Bad_edges,Degenerate,SampleMax_mm,RMS_mm',
+        'Revision,X_mm,Y_mm,Z_mm,Surface_mm2,Volume_mm3,Mass_g,Parts,Triangles,Bad_edges,Degenerate,SampleMax_mm,RMS_mm,P95_mm,Threshold_mm,Samples_over,Sample_count',
         ...stats.map((s, i) =>
           [
             label(i),
@@ -859,6 +1031,10 @@ export function tools3(action: 'help' | 'export') {
             s.invalid,
             fields?.[i].max,
             fields?.[i].rms,
+            fields ? bandStats(fields[i], threshold).p95 : undefined,
+            fields ? threshold : undefined,
+            fields ? bandStats(fields[i], threshold).exceeded : undefined,
+            fields?.[i].samples,
           ].join(','),
         ),
       ];

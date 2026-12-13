@@ -17,6 +17,7 @@ export interface Evidence {
   widthMm: number;
   thicknessMm?: number;
   throughCuts?: number;
+  correctedCircles?: number;
   pockets?: { opening: number; depthMm: number; xMm: number; yMm: number }[];
   layers?: string[];
   unit?: string;
@@ -94,6 +95,32 @@ export function hints(profiles: Profile[], index: number, labels: Label[], paper
   return { width, depth, scale, basis };
 }
 
+// Measured from the bottom left of the outside bounds. A complete reconstruction
+// must still succeed before an edit is accepted (intersections, islands, etc.).
+export function openingCircle(
+  outer: Ring,
+  width: number,
+  x: number,
+  y: number,
+  diameter: number,
+): Ring {
+  const k = outer.w / width,
+    r = (diameter * k) / 2;
+  if (
+    ![x, y, diameter, width].every(Number.isFinite) ||
+    width <= 0 ||
+    diameter <= 0 ||
+    Math.min(x * k, y * k, outer.w - x * k, outer.h - y * k) <= r
+  )
+    throw Error('Check X, Y and Ø');
+  const cx = outer.x - outer.w / 2 + x * k,
+    cy = outer.y + outer.h / 2 - y * k;
+  const path = Array.from({ length: 96 }, (_, i): Pt => {
+    const a = (i * Math.PI) / 48;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  });
+  return { x: cx, y: cy, radius: r, w: 2 * r, h: 2 * r, area: Math.PI * r * r, path };
+}
 export function profileDXF(profile: Profile, width: number, skip = new Set<number>()) {
   const { outer, holes } = profile;
   const factor = width / outer.w;

@@ -1,5 +1,5 @@
 <div class="topline">
-  <h1 data-ko="3D 형상 비교" data-en="3D inspection"></h1>
+  <h1 data-ko="설계 검토" data-en="Design review"></h1>
   <div class="restore-start">
     <button
       id="startRestore"
@@ -12,6 +12,7 @@
   <div class="examples">
     <span data-ko="예제" data-en="Sample"></span>
     <select id="spec3" aria-label="3D sample">
+      <option value="3" data-ko="PG-140 · 유성기어" data-en="PG-140 · Planetary gear"></option>
       <option
         value="0"
         data-ko="FH-110 · 플랜지 조립체"
@@ -52,15 +53,17 @@
     <div id="origin3" hidden></div>
     <div id="frame3">
       <div class="toolbar3">
+        <div class="tog3 layouts3">
+          <button data-layout="drawing" data-ko="도면 + 3D" data-en="Drawing + 3D"></button>
+          <button data-layout="pair" data-ko="나란히" data-en="Pair"></button>
+          <button data-layout="wipe" data-ko="밀어서 비교" data-en="Wipe"></button>
+          <button data-layout="a">A</button><button data-layout="b">B</button>
+        </div>
         <div class="tog3">
           <button data-style="metal" data-ko="실물" data-en="Surface"></button>
           <button data-style="line" data-ko="윤곽" data-en="Edges"></button>
           <button data-style="xray" data-ko="투시" data-en="X-ray"></button>
           <button data-style="delta" data-ko="편차 지도" data-en="Deviation"></button>
-        </div>
-        <div class="tog3">
-          <button data-layout="pair" data-ko="나란히" data-en="Pair"></button>
-          <button data-layout="a">A</button><button data-layout="b">B</button>
         </div>
         <div class="tog3 tools3">
           <button id="minus3" aria-label="Zoom out">−</button>
@@ -80,12 +83,47 @@
           </button>
         </div>
       </div>
-      <div
-        id="viewport3"
-        role="group"
-        tabindex="0"
-        aria-label="3D models · arrows, Shift, +, −, 0"
-      ></div>
+      <div id="viewShell">
+        <section id="draftBoard" hidden aria-label="Dimensioned drawing">
+          <div class="draftHeader">
+            <b id="drawingRevision"></b>
+            <select id="draftPlan" aria-label="Drawing view">
+              <option value="top" data-ko="평면도" data-en="Top"></option>
+              <option value="front" data-ko="정면도" data-en="Front"></option>
+              <option value="right" data-ko="우측면도" data-en="Right"></option>
+              <option value="section" data-ko="단면도" data-en="Section"></option>
+              <option value="source" data-ko="입력 도면" data-en="Source"></option>
+            </select>
+            <button
+              id="ghostEdges"
+              aria-pressed="false"
+              data-ko="숨은선"
+              data-en="Hidden lines"
+            ></button>
+            <button id="vectorSave" data-ko="3면도 SVG ↓" data-en="3 views SVG ↓"></button>
+          </div>
+          <div
+            id="draftSurface"
+            role="group"
+            tabindex="0"
+            aria-label="Drawing · wheel, drag, +, −, 0"
+          >
+            <div id="draftContent"></div>
+          </div>
+          <div class="draftFoot">
+            <span id="drawingName"></span>
+            <button id="planMinus" aria-label="Zoom drawing out">−</button>
+            <button id="planHome" aria-label="Fit drawing">100%</button>
+            <button id="planPlus" aria-label="Zoom drawing in">＋</button>
+          </div>
+        </section>
+        <div
+          id="viewport3"
+          role="group"
+          tabindex="0"
+          aria-label="3D models · arrows, Shift, +, −, 0"
+        ></div>
+      </div>
       <div id="heat3" hidden>
         <span>0</span><i></i><span id="saturation3"></span
         ><span data-ko="표면 거리 표본" data-en="Surface samples"></span>
@@ -97,11 +135,23 @@
           <button data-view="front" data-ko="정면" data-en="Front"></button>
           <button data-view="right" data-ko="우측" data-en="Right"></button>
         </div>
+        <div id="revisionSelect" class="tog3">
+          <button data-revision="0" data-ko="기준 A" data-en="Original A"></button>
+          <button data-revision="1" data-ko="변경 B" data-en="Revision B"></button>
+        </div>
+        <button
+          id="mechanism"
+          data-ko="기어 구동"
+          data-en="Run gears"
+          aria-pressed="false"
+          hidden
+        ></button>
         <span
           id="hint3"
           data-ko="드래그 회전 · Shift 이동 · 휠 확대"
           data-en="Drag to rotate · Shift to pan · Wheel to zoom"
         ></span>
+        <button id="extent3" aria-pressed="false" data-ko="치수선" data-en="Dimensions"></button>
         <button id="measure3">
           <svg viewBox="0 0 20 20">
             <path d="M2 12L12 2L18 8L8 18Z M5 9L8 12 M8 6L10 8 M11 3L14 6" /></svg
@@ -147,6 +197,7 @@
           <option value="origin" data-ko="원점" data-en="Origin"></option>
         </select>
       </div>
+      <div id="metric3"></div>
       <div id="numbers3"></div>
       <p id="warning3" class="desc3"></p>
     </section>
@@ -159,6 +210,17 @@
         >
       </div>
       <div id="deviation3" aria-live="polite"></div>
+      <div id="distribution" hidden>
+        <label
+          ><span data-ko="검토 기준" data-en="Review threshold"></span
+          ><input id="band3" type="number" min="0.0001" step="any" value="0.1" />mm</label
+        >
+        <div id="bandBars"></div>
+        <small
+          data-ko="표본 수 기준 · 실측 공차 판정에는 원본 대조 필요"
+          data-en="Sample counts only. Check tolerances against the source."
+        ></small>
+      </div>
       <button
         id="compute3"
         class="action3"
@@ -241,7 +303,7 @@
   </section>
 </div>
 <footer>
-  <strong>IWID <span>/</span> CutDiff &nbsp; 0.3.0</strong
+  <strong>IWID <span>/</span> CutDiff &nbsp; 1.1.3</strong
   ><span>PDF · JPG · PNG · WebP · DWG · STEP · IGES · BREP · STL · OBJ · GLB · DXF</span>
   <button id="licenses3" data-ko="라이선스" data-en="Licenses"></button>
 </footer>

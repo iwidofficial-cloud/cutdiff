@@ -1,0 +1,1185 @@
+/* The 3D station and the drawing sheet have independent contrast requirements. */
+:root {
+  --lime: #63e4d0;
+  --mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+}
+button,
+select {
+  transition:
+    background-color 0.14s,
+    color 0.14s,
+    border-color 0.14s;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+#viewport3:focus-visible,
+#draftSurface:focus-visible,
+.curtain3:focus-visible {
+  outline: 2px solid #3dc8c2;
+  outline-offset: -2px;
+}
+header {
+  background: #0d131c;
+  border-bottom: 1px solid #2a3745;
+}
+.bar,
+#studio3 {
+  max-width: 1920px;
+  padding-inline: clamp(18px, 2.05vw, 42px);
+}
+.bar {
+  min-height: 64px;
+}
+.wordmark {
+  gap: 9px;
+  font-size: 23px;
+  letter-spacing: -1px;
+}
+.wordmark span {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  padding-left: 12px;
+  margin-left: 3px;
+  color: #e0e7ed;
+}
+.wordmark small {
+  font: 11px var(--mono);
+  border: 1px solid #364452;
+  color: #9bb0c0;
+  border-radius: 5px;
+  padding: 3px 6px;
+  letter-spacing: 0.02em;
+}
+.workspace3 {
+  margin-left: 24px;
+  border-color: #2e3b48;
+  background: #080e15;
+}
+.workspace3 button {
+  padding-inline: 17px;
+  color: #9bafc1;
+}
+.workspace3 button[aria-pressed='true'] {
+  background: #253441;
+  color: #f8ffff;
+  box-shadow: inset 0 0 0 1px #3d505f;
+}
+.actions {
+  gap: 20px;
+  color: #d0dbe3;
+}
+.local {
+  color: #b0c0cb;
+  letter-spacing: 0.015em;
+}
+.local i {
+  box-shadow: 0 0 0 4px #60e6d212;
+  background: #65dcca;
+}
+#skin3 svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+#skin3[aria-pressed='true'] svg {
+  fill: #ffd292;
+  stroke: #ffeab8;
+}
+.cta,
+#startRestore,
+#commitRestore {
+  background: var(--lime);
+  color: #0a2a2b;
+  box-shadow: inset 0 1px #ffffff36;
+}
+#startRestore:before {
+  content: '+';
+  font-size: 17px;
+  margin-right: 8px;
+  line-height: 0;
+  vertical-align: -1px;
+}
+#studio3 {
+  --panel: #141e2b;
+  --input: #0d1621;
+  --field: #1d2c3b;
+  --line: #2b3948;
+  --dim: #9aaec0;
+  --ink: #edf5fb;
+  --text2: #c0ceda;
+  --aTone: #ffb881;
+  --bTone: #6be0d3;
+  --key: #68dfd1;
+  --shade: 0 4px 16px #0001;
+  color: var(--ink);
+  color-scheme: dark;
+}
+body.review3 {
+  background: #0b121c;
+}
+body.light3.review3 {
+  background: #e9eef3;
+}
+.light3 #studio3 {
+  --panel: #fff;
+  --input: #f1f5f9;
+  --field: #e5edf2;
+  --line: #d5dfe7;
+  --dim: #546879;
+  --ink: #102639;
+  --text2: #344d61;
+  --aTone: #994c15;
+  --bTone: #087664;
+  --key: #096e68;
+  color-scheme: light;
+}
+#studio3 .topline {
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 17px 0;
+}
+#studio3 h1 {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+  font-weight: 650;
+}
+#studio3 h2 {
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.025em;
+}
+#studio3 .examples {
+  order: 1;
+  margin-right: auto;
+  font-size: 12px;
+}
+#studio3 .examples > span {
+  display: none;
+}
+#studio3 .restore-start {
+  order: 2;
+  gap: 7px;
+  margin: 0;
+  background: none;
+  border: none;
+}
+#studio3 .restore-start button {
+  min-height: 37px;
+  border-radius: 7px;
+  font-size: 13px;
+  padding-inline: 16px;
+}
+#tryRestore {
+  color: var(--text2);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+#studio3 :is(.examples, .inspect3, .sliders3) :is(select, input[type='number']) {
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+}
+#studio3 #spec3 {
+  color: var(--text2);
+  padding-inline: 12px 9px;
+  background: var(--panel);
+}
+#studio3 .bench3,
+#studio3 .inspect3 {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 13px;
+  box-shadow: var(--shade);
+}
+#studio3 .workspace-grid,
+#studio3 .more3,
+#studio3 .side3 {
+  gap: 14px;
+}
+#studio3 .more3 {
+  margin-top: 14px;
+}
+#studio3 .workspace-grid {
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 24.8vw, 420px);
+}
+#studio3 .side3 {
+  align-self: stretch;
+  align-content: start;
+}
+#studio3 .inspect3 {
+  padding: 17px 19px;
+}
+#studio3 .sources3 {
+  padding: 10px 15px;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+}
+#studio3 .source3 {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 10px;
+  gap: 11px;
+}
+#studio3 .source3.current3 {
+  background: var(--field);
+  border-color: var(--line);
+}
+#studio3 .source3 strong {
+  font: 600 14px/1.45 var(--mono);
+  letter-spacing: 0.02em;
+}
+#studio3 .source3 small {
+  font-size: 11px;
+  color: var(--dim);
+}
+#studio3 .source3 i,
+#studio3 #swap3 {
+  color: var(--dim);
+  font-style: normal;
+}
+#studio3 #swap3 {
+  border-color: var(--line);
+  font-size: 17px;
+}
+#studio3 #openA b,
+#studio3 #edit3:not(.b3),
+#studio3 .label0 b {
+  background: #f5a35f20;
+  border: 1px solid #f5a35f55;
+  color: var(--aTone);
+}
+#studio3 #openB b,
+#studio3 #edit3.b3,
+#studio3 .label1 b {
+  background: #51dfcf1c;
+  border: 1px solid #51dfcf55;
+  color: var(--bTone);
+}
+#studio3 .label0 b {
+  color: #ffbd89;
+}
+#studio3 .label1 b {
+  color: #72e2d4;
+}
+#studio3 .source3 b {
+  font: 600 15px var(--mono);
+  width: 35px;
+  height: 35px;
+}
+#studio3 :is(.inspect3, .sliders3) :is(.desc3, label, .title > span) {
+  color: var(--dim);
+}
+#studio3 #frame3 {
+  background: #111d29;
+}
+#studio3 #frame3:before {
+  display: none;
+}
+#studio3 .toolbar3,
+#studio3 .base3 {
+  padding: 10px 13px;
+  gap: 7px;
+  background: #101925;
+}
+#studio3 .base3 {
+  border-top: 1px solid #2f4050;
+  justify-content: flex-start;
+}
+#studio3 .toolbar3 {
+  border-bottom: 1px solid #2f4050;
+}
+#studio3 .tog3 {
+  border-color: #2a3947;
+  border-radius: 7px;
+  background: #0a131d;
+  padding: 3px;
+  gap: 2px;
+}
+#studio3 .tog3 button,
+#studio3 #measure3,
+#mechanism,
+#extent3 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 11px;
+  min-height: 31px;
+  font-size: 12px;
+  font-weight: 570;
+  white-space: nowrap;
+  border-radius: 5px;
+  color: #b7c8d6;
+}
+#studio3 .tog3 button:hover,
+#studio3 .base3 > button:hover {
+  background: #293b4d;
+  opacity: 1;
+}
+#studio3 .tog3 button[aria-pressed='true'],
+#studio3 .base3 button[aria-pressed='true'] {
+  background: #304657;
+  color: #f1fdff;
+  box-shadow: inset 0 0 0 1px #485f6f;
+}
+#studio3 .layouts3 button[aria-pressed='true'],
+#studio3 #measure3[aria-pressed='true'],
+#studio3 #extent3[aria-pressed='true'] {
+  background: #73e3d3;
+  color: #052326;
+  box-shadow: none;
+}
+#studio3 .tools3 button {
+  width: 31px;
+  padding: 0;
+  font-size: 17px;
+}
+#studio3 #revisionSelect {
+  margin-right: auto;
+}
+#studio3 #revisionSelect [data-revision='0'][aria-pressed='true'] {
+  color: #ffc68f;
+  background: #3d3029;
+  box-shadow: inset 0 0 0 1px #84512c;
+}
+#studio3 #revisionSelect [data-revision='1'][aria-pressed='true'] {
+  color: #82efdc;
+  background: #163731;
+  box-shadow: inset 0 0 0 1px #2c685d;
+}
+#hint3 {
+  font-size: 11px;
+  color: #93a8b9;
+  flex: 1;
+  text-align: center;
+}
+#studio3 #measure3,
+#mechanism,
+#extent3 {
+  min-height: 35px;
+  background: #1e2c3b;
+  color: #dbe8ed;
+  border: 1px solid #324557;
+}
+#studio3 #mechanism {
+  color: #79e6d5;
+  background: #123631;
+  border-color: #236056;
+}
+#mechanism:before {
+  content: '';
+  border-left: 8px solid currentColor;
+  border-block: 5px solid transparent;
+  margin-right: 7px;
+}
+#mechanism[aria-pressed='true']:before {
+  border: 0;
+  background: currentColor;
+  width: 9px;
+  height: 9px;
+}
+#studio3 #mechanism[aria-pressed='true'] {
+  background: var(--lime);
+  color: #143838;
+}
+#studio3 #viewport3,
+#recover #mini3 {
+  background: radial-gradient(ellipse at 49% 40%, #354859 0%, #213446 47%, #111e2c 92%);
+}
+#studio3 #viewport3:before {
+  content: '';
+  inset: 0;
+  position: absolute;
+  pointer-events: none;
+  background: radial-gradient(#b6d9ef38 0.8px, transparent 1px) 50% 50%/21px 21px;
+  mask-image: radial-gradient(#0004, #000);
+}
+#studio3 #viewport3 {
+  height: clamp(368px, 47.5vh, 640px);
+  min-width: 0;
+}
+#studio3 #viewport3 > canvas {
+  filter: drop-shadow(3px 14px 12px #03091163);
+}
+#viewShell.paired {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+}
+#frame3.wide #viewShell {
+  flex: 1 0 320px;
+  display: grid;
+  min-height: 0;
+}
+#studio3 #frame3.wide #viewport3 {
+  height: 100%;
+}
+#draftBoard {
+  background: #eff5fa;
+  color: #16354c;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  color-scheme: light;
+  box-shadow: inset -1px 0 #c3d3de;
+}
+.draftHeader,
+.draftFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  background: #e1ebf2;
+  border-bottom: 1px solid #c2d4e2;
+}
+.draftHeader b {
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font: 700 13px var(--mono);
+}
+.tag0 {
+  color: #813f0e;
+  background: #ffdfc1;
+}
+.tag1 {
+  color: #17433f;
+  background: #a5e7df;
+}
+#draftBoard button,
+#draftBoard select {
+  font-size: 12px;
+  color: #294c64;
+  padding: 4px 7px;
+  line-height: 1.4;
+  border-radius: 5px;
+  min-height: 27px;
+  white-space: nowrap;
+}
+#draftBoard select {
+  font-weight: 650;
+  background: #f6fbff;
+  border: 1px solid #bacdda;
+  width: auto;
+}
+#draftBoard button:hover,
+#draftBoard button[aria-pressed='true'] {
+  background: #bcd6e5;
+}
+#draftBoard #vectorSave {
+  margin-left: auto;
+  color: #075780;
+}
+.draftFoot {
+  padding: 4px 12px;
+  gap: 2px;
+  border: 0;
+  border-top: 1px solid #c2d4e2;
+  background: #e6eff5;
+}
+#drawingName {
+  margin-right: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font: 600 11px var(--mono);
+  color: #42637b;
+}
+#draftBoard .draftFoot button {
+  font: 600 14px var(--mono);
+}
+#draftBoard #planHome {
+  font-size: 11px;
+  padding-inline: 2px;
+}
+#draftSurface {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  background-color: #f1f7fb;
+  background-image:
+    linear-gradient(#cedee866 1px, transparent 1px),
+    linear-gradient(90deg, #cedee866 1px, transparent 1px);
+  background-size: 17px 17px;
+}
+#draftSurface:active {
+  cursor: grabbing;
+}
+#draftContent {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 12px var(--mono);
+  overflow-wrap: anywhere;
+}
+#draftContent :is(svg, canvas) {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+}
+#draftContent svg > rect {
+  display: none;
+}
+#draftContent svg > g > path {
+  pointer-events: none;
+}
+#draftContent svg g[data-body]:hover path[fill='none'] {
+  cursor: pointer;
+  stroke: #de732a;
+  stroke-width: 1.8;
+}
+.curtain3 {
+  position: absolute;
+  width: 30px;
+  top: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+}
+.curtain3:before {
+  content: '';
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  background: #70eadd;
+  box-shadow: 0 0 14px #68dcc586;
+}
+.curtain3 span {
+  width: 37px;
+  height: 37px;
+  margin-left: -3px;
+  display: grid;
+  place-items: center;
+  background: #75e6d6;
+  color: #112e37;
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 700;
+  border: 2px solid #10212a;
+  position: relative;
+  border-radius: 100%;
+}
+.extentGraphic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--mono);
+}
+#studio3 .sliders3 {
+  gap: 20px;
+  padding: 11px 17px;
+  border-top: 1px solid var(--line);
+}
+#studio3 .sliders3 output {
+  color: var(--text2);
+}
+#studio3 input[type='range'] {
+  accent-color: var(--key);
+  cursor: pointer;
+  min-width: 40px;
+}
+#studio3 .inspect3 .title {
+  margin-bottom: 13px;
+}
+#studio3 .inspect3 .title select {
+  font-size: 12px;
+}
+#studio3 .title button {
+  color: var(--text2);
+}
+#studio3 .choose3 {
+  background: var(--input);
+}
+#studio3 .choose3 [aria-pressed='true'] {
+  background: var(--field);
+  color: var(--key);
+}
+#studio3 #numbers3 table {
+  border: 0;
+}
+#studio3 #numbers3 :is(th, td) {
+  border-color: var(--line);
+  padding: 6px 5px;
+  overflow-wrap: anywhere;
+}
+#studio3 #numbers3 th {
+  background: var(--input);
+  color: var(--dim);
+  font-size: 11px;
+}
+#studio3 #numbers3 th:nth-child(2) {
+  color: var(--aTone);
+}
+#studio3 #numbers3 th:nth-child(3) {
+  color: var(--bTone);
+}
+#studio3 #numbers3 td {
+  color: var(--ink);
+  font-size: 12px;
+}
+#studio3 #numbers3 td:first-child {
+  color: var(--text2);
+  width: 31%;
+}
+#studio3 #numbers3 tr:last-child td {
+  border-bottom: none;
+}
+#studio3 #numbers3 .diff3 {
+  display: none;
+}
+#metric3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  background: var(--field);
+  padding: 12px 15px;
+  border-radius: 9px;
+}
+#metric3 span {
+  color: var(--text2);
+  font-size: 12px;
+}
+#metric3 strong {
+  display: block;
+  font: 600 clamp(20px, 1.75vw, 30px) / 1.25 var(--mono);
+  letter-spacing: -0.04em;
+  margin-top: 2px;
+}
+#metric3 strong small {
+  font-size: 14px;
+  color: var(--dim);
+}
+#metric3 b {
+  color: var(--key);
+  font: 600 14px var(--mono);
+}
+#metric3 b.up {
+  color: var(--aTone);
+}
+#studio3 #compute3,
+#studio3 #solo3,
+#studio3 .apply3 {
+  background: var(--field);
+  border: 1px solid var(--line);
+  color: var(--key);
+  box-shadow: none;
+}
+#studio3 #compute3 {
+  background: #1b433f;
+  border-color: #2f6e63;
+  color: #8cf0df;
+  min-height: 38px;
+}
+#studio3 .inspect3 .desc3 {
+  font-size: 12px;
+  line-height: 1.6;
+}
+#distribution {
+  margin: 12px 0;
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+#distribution label,
+.bandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#band3 {
+  margin-left: auto;
+  font: 13px var(--mono);
+  min-height: 29px;
+  width: 82px;
+  padding: 3px 6px;
+}
+.bandBar {
+  background: var(--input);
+  margin: 6px 0;
+  height: 7px;
+  border-radius: 4px;
+  display: flex;
+  overflow: hidden;
+}
+.bandBar i:first-child {
+  background: #45cfc1;
+}
+.bandBar i:nth-child(2) {
+  background: #f2c174;
+}
+.bandBar i:last-child {
+  background: #fb8270;
+}
+.bandRow {
+  color: var(--text2);
+  font-size: 11px;
+}
+.bandRow b {
+  color: var(--ink);
+  font: 600 12px var(--mono);
+}
+.bandRow:has(b) {
+  margin-top: 11px;
+}
+#distribution small {
+  display: block;
+  margin-top: 10px;
+  color: var(--dim);
+  font-size: 11px;
+}
+#studio3 .workspace-grid:has(#distribution:not([hidden])) {
+  align-items: start;
+}
+#studio3 #warning3:not(:empty),
+#studio3 #alert3:not(:empty),
+#studio3 #origin3 {
+  background: #513b23;
+  color: #ffe2bb;
+}
+#studio3 footer strong {
+  color: var(--text2);
+}
+#studio3 input[type='checkbox'] {
+  accent-color: var(--key);
+}
+#recover {
+  color-scheme: light;
+  --ink: #162a37;
+  --dim: #536773;
+  --line: #d2dfe6;
+  --mono: Consolas, monospace;
+}
+#recover .restore-head {
+  background: #111e2c;
+  color: white;
+}
+#restoreName {
+  color: #a9bdce;
+}
+#recover .restore-head input {
+  color: #14354a;
+}
+#recover #cancelRestore {
+  color: #e4f2f7;
+}
+#recover .restore-panes {
+  border-color: #c6d5dd;
+}
+#recover #paperPane {
+  background: #e7eff5;
+}
+#recover .sheet-tools strong {
+  font-size: 14px;
+}
+#recover #cutChoices button[aria-pressed='true']:not(.blind) {
+  background: #1c4c57;
+}
+#recover #solidStats {
+  color: #89e9d6;
+}
+@media print {
+  #paper3 .printPair {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    break-inside: avoid;
+  }
+  #paper3 .printPair > * {
+    height: auto;
+    max-height: 102mm;
+    min-width: 0;
+    flex: 1 1 0;
+    width: 100%;
+    object-fit: contain;
+  }
+  #paper3 .bandRow {
+    font-size: 10px;
+  }
+  #paper3 .bandBar {
+    margin-block: 2px;
+  }
+}
+#commitRestore {
+  font-weight: 700;
+}
+#drawing2 .topline h1 {
+  font-size: 22px;
+}
+#drawing2 .board,
+#drawing2 .card {
+  border-color: #d6dfe4;
+}
+@media (min-width: 1120px) {
+  #studio3 .bench3 {
+    display: flex;
+    flex-direction: column;
+  }
+  #frame3:not(.wide) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  #frame3:not(.wide) #viewShell {
+    flex: 1;
+    display: grid;
+  }
+  #studio3 #frame3:not(.wide) #viewport3 {
+    height: auto;
+    min-height: clamp(360px, 46vh, 660px);
+  }
+  #studio3 .workspace-grid {
+    align-items: stretch;
+  }
+}
+@media (max-width: 1350px) {
+  #hint3 {
+    display: none;
+  }
+  #studio3 .tog3 button,
+  #studio3 #measure3,
+  #mechanism,
+  #extent3 {
+    padding-inline: 8px;
+  }
+  #studio3 .tools3 button {
+    width: 29px;
+  }
+  #studio3 .inspect3 {
+    padding: 15px;
+  }
+}
+@media (max-width: 1180px) {
+  #studio3 .toolbar3,
+  #studio3 .base3 {
+    padding: 9px;
+    gap: 5px;
+  }
+  #studio3 .tog3 button,
+  #studio3 #measure3,
+  #mechanism,
+  #extent3 {
+    padding-inline: 7px;
+    font-size: 11px;
+  }
+  #studio3 .tools3 button {
+    width: 26px;
+  }
+  .bar,
+  #studio3 {
+    padding-inline: 16px;
+  }
+  .workspace3 {
+    margin-left: 10px;
+  }
+  .wordmark small {
+    display: none;
+  }
+}
+@media (max-width: 1119px) {
+  #studio3 .workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #studio3 .side3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #studio3 #viewport3 {
+    height: clamp(370px, 50vh, 560px);
+  }
+  #studio3 .local,
+  .local {
+    display: none;
+  }
+  .actions {
+    gap: 12px;
+  }
+  .workspace3 button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 850px) {
+  #studio3 .topline {
+    gap: 10px;
+  }
+  #studio3 .restore-start button {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  #studio3 #spec3 {
+    max-width: 27vw;
+  }
+  #studio3 .base3 {
+    flex-wrap: wrap;
+  }
+  #studio3 .toolbar3 {
+    flex-wrap: wrap;
+  }
+  .wordmark span {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .bar,
+  #studio3 {
+    padding-inline: 11px;
+  }
+  .bar {
+    min-height: auto;
+  }
+  .wordmark {
+    gap: 6px;
+    font-size: 19px;
+  }
+  .wordmark > svg {
+    width: 24px;
+    height: 27px;
+  }
+  .workspace3 {
+    margin: 0;
+  }
+  .actions {
+    gap: 11px;
+    font-size: 12px;
+  }
+  .actions button {
+    min-height: 32px;
+  }
+  .actions .cta {
+    padding-inline: 9px;
+    gap: 4px;
+  }
+  .actions .cta svg {
+    width: 14px;
+  }
+  #studio3 .workspace-grid,
+  #studio3 .more3,
+  #studio3 .side3 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #studio3 .topline {
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 0;
+  }
+  #studio3 h1 {
+    font-size: 18px;
+  }
+  #studio3 .examples {
+    margin: 0;
+  }
+  #studio3 #spec3 {
+    max-width: 55vw;
+    min-height: 31px;
+  }
+  #studio3 .restore-start {
+    grid-template-columns: 1.65fr 1fr;
+  }
+  #studio3 .restore-start button {
+    min-height: 34px;
+  }
+  #studio3 .sources3 {
+    padding: 6px 7px;
+    gap: 4px;
+  }
+  #studio3 .source3 {
+    padding: 4px 5px;
+    gap: 6px;
+  }
+  #studio3 .source3 b {
+    width: 23px;
+    height: 28px;
+    font-size: 12px;
+  }
+  #studio3 .source3 small {
+    font-size: 10px;
+  }
+  #studio3 .source3 strong {
+    font-size: 11px;
+  }
+  #studio3 .source3 i {
+    font-size: 15px;
+  }
+  #studio3 #swap3 {
+    font-size: 15px;
+    width: 27px;
+    height: 27px;
+  }
+  #studio3 .toolbar3 .tog3:first-child {
+    flex: 1 0 100%;
+    justify-content: space-evenly;
+  }
+  #studio3 .toolbar3 .tog3:first-child button {
+    flex: 1;
+  }
+  #studio3 .toolbar3 .tog3:nth-child(2) {
+    flex: 1;
+    justify-content: space-between;
+  }
+  #studio3 .toolbar3 .tog3:nth-child(2) button {
+    flex: auto;
+  }
+  #studio3 .tog3 button,
+  #studio3 #measure3,
+  #mechanism,
+  #extent3 {
+    padding-inline: 6px;
+    font-size: 11px;
+    min-height: 29px;
+  }
+  #studio3 .tools3 button {
+    width: 24px;
+    padding: 0;
+    font-size: 15px;
+  }
+  #viewShell.paired {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+  #viewShell.paired #draftBoard {
+    height: clamp(252px, 73vw, 358px);
+  }
+  #studio3 #viewport3 {
+    height: clamp(412px, 111vw, 545px);
+  }
+  #studio3 #viewport3.single {
+    height: clamp(260px, 72vw, 380px);
+  }
+  #studio3 .base3 {
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px;
+  }
+  #studio3 .base3 .tog3 {
+    flex: 1;
+    justify-content: space-evenly;
+  }
+  #studio3 .base3 #revisionSelect {
+    order: -1;
+    flex: 1 0 48%;
+  }
+  #studio3 .base3 #mechanism {
+    order: -1;
+    flex: auto;
+  }
+  #studio3 .base3:has(#revisionSelect:not([hidden])) .tog3:first-child {
+    flex-basis: 100%;
+  }
+  #studio3 #frame3.wide #viewShell.paired {
+    min-height: 480px;
+  }
+  #studio3 #frame3.wide #viewShell.paired #draftBoard {
+    height: 245px;
+  }
+  #studio3 #frame3.wide #viewport3 {
+    min-height: 225px;
+  }
+  #studio3 .sliders3 {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .draftHeader,
+  .draftFoot {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  #draftBoard button,
+  #draftBoard select {
+    font-size: 11px;
+    min-height: 25px;
+    padding: 3px 6px;
+  }
+  #drawingName {
+    font-size: 10px;
+  }
+  .draftHeader b {
+    width: 20px;
+    height: 20px;
+  }
+  #draftBoard .draftFoot button {
+    font-size: 12px;
+  }
+  .tile3 {
+    font-size: 11px;
+  }
+}
+@media (max-width: 600px) {
+  #draftContent svg text[font-size='20'] {
+    font-size: 25px;
+  }
+  #draftContent svg > g > text {
+    font-size: 20px;
+  }
+}
+@media (max-width: 385px) {
+  #studio3 .toolbar3 {
+    gap: 4px;
+    padding: 6px;
+  }
+  #studio3 .tog3 button,
+  #studio3 #measure3,
+  #mechanism,
+  #extent3 {
+    padding-inline: 4px;
+    font-size: 10px;
+  }
+  #studio3 .tools3 button {
+    width: 19px;
+  }
+  #studio3 .source3 strong {
+    font-size: 10px;
+  }
+  #studio3 .source3 i {
+    display: none;
+  }
+  .actions {
+    gap: 9px;
+  }
+  .actions .cta svg {
+    display: none;
+  }
+  #studio3 .base3 .tog3 {
+    flex-basis: 100%;
+  }
+  .draftHeader,
+  .draftFoot {
+    padding-inline: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button,
+  select {
+    transition: none;
+  }
+}
+@media print {
+  body.review3 {
+    background: white;
+  }
+  .wordmark {
+    display: none;
+  }
+}

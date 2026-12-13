@@ -76,7 +76,9 @@ const css =
   '\n' +
   (await read('web/studio.css')) +
   '\n' +
-  (await read('web/recover.css'));
+  (await read('web/recover.css')) +
+  '\n' +
+  (await read('web/workbench.css'));
 const studio = (await read('web/studio.html')) + (await read('web/recover.html'));
 const html = (await read('web/index.html'))
   .replace('<!--STUDIO-->', () => studio)

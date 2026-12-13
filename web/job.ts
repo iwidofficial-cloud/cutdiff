@@ -23,7 +23,10 @@ self.onmessage = async ({ data }) => {
       const fields = compareSurfaces(data.pair, data.center);
       send(
         { value: fields },
-        fields.flatMap((f) => f.values.map((v) => v.buffer as ArrayBuffer)),
+        fields.flatMap((f) => [
+          f.sorted.buffer as ArrayBuffer,
+          ...f.values.map((v) => v.buffer as ArrayBuffer),
+        ]),
       );
       return;
     }

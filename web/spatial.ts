@@ -12,6 +12,7 @@ export function translation(pair: Item3[], center: boolean) {
 }
 export interface Field {
   values: Float32Array[];
+  sorted: Float64Array;
   max: number;
   rms: number;
   peak: number[];
@@ -34,6 +35,7 @@ export function distances(from: Item3, to: Item3, offset: Vector3): Field {
     peak = new Vector3(),
     nearest = new Vector3(),
     centroid = new Vector3();
+  const sorted = new Float64Array(from.parts.reduce((n, p) => n + (4 * p.xyz.length) / 9, 0));
   let max = -1,
     sum = 0,
     samples = 0;
@@ -48,7 +50,7 @@ export function distances(from: Item3, to: Item3, offset: Vector3): Field {
       max = d;
     }
     sum += d * d;
-    samples++;
+    sorted[samples++] = d;
     return d;
   }
   const v = new Vector3();
@@ -70,6 +72,7 @@ export function distances(from: Item3, to: Item3, offset: Vector3): Field {
   mesh.dispose();
   return {
     values,
+    sorted: sorted.sort(),
     max,
     rms: Math.sqrt(sum / samples),
     peak: peak.toArray(),
@@ -80,4 +83,30 @@ export function distances(from: Item3, to: Item3, offset: Vector3): Field {
 export function compareSurfaces(pair: Item3[], center: boolean) {
   const d = translation(pair, center);
   return [distances(pair[0], pair[1], d.clone().negate()), distances(pair[1], pair[0], d)];
+}
+// Use the original four samples per triangle, before coloring the vertices.
+export function bandStats(field: Field, threshold: number) {
+  const values = field.sorted;
+  if (!(threshold > 0 && Number.isFinite(threshold)) || !values.length)
+    throw Error('Invalid threshold');
+  function upper(v: number) {
+    let a = 0,
+      b = values.length;
+    while (a < b) {
+      const mid = (a + b) >>> 1;
+      if (values[mid] <= v) a = mid + 1;
+      else b = mid;
+    }
+    return a;
+  }
+  const within = upper(threshold),
+    near = upper(threshold * 2);
+  return {
+    p95: values[Math.ceil(values.length * 0.95) - 1],
+    thresholdMm: threshold,
+    within,
+    exceeded: values.length - within,
+    withinPercent: (100 * within) / values.length,
+    bins: [within, near - within, values.length - near],
+  };
 }

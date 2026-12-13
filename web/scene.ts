@@ -30,6 +30,7 @@ import { controls } from './camera.ts';
 import { bounds, geometry, section, type Axis, type Item3 } from './mesh.ts';
 import { translation, type Field } from './spatial.ts';
 import { fmt } from './view.ts';
+import { extensionLines } from './extents.ts';
 
 function studioLight() {
   // Broad photographic light panels reflected by machined surfaces. Generated locally.
@@ -77,6 +78,8 @@ export interface Display {
   measure: boolean;
   snap: boolean;
   tolerance: number;
+  split?: number;
+  dimensions?: boolean;
 }
 export type Pick = { side: number; index: number; point: Vector3 };
 export function createStage(el: HTMLElement, state: Display, select: (p: Pick) => void) {
@@ -118,6 +121,45 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
   const clipping = [plane];
   const divider = document.createElement('div');
   divider.className = 'divider3';
+  let wipe = false,
+    turning = false;
+  const handle = document.createElement('div');
+  handle.className = 'curtain3';
+  handle.tabIndex = 0;
+  handle.hidden = true;
+  handle.setAttribute('role', 'slider');
+  handle.setAttribute('aria-label', 'A / B');
+  handle.setAttribute('aria-valuemin', '5');
+  handle.setAttribute('aria-valuemax', '95');
+  handle.innerHTML = '<span>‹  ›</span>';
+  el.append(handle);
+  const split = () => state.split ?? 0.5;
+  function slide(f: number) {
+    state.split = Math.min(0.95, Math.max(0.05, f));
+    render();
+  }
+  const seek = (x: number) => slide((x - el.getBoundingClientRect().left) / el.clientWidth);
+  handle.onpointerdown = (e) => {
+    e.stopPropagation();
+    handle.setPointerCapture(e.pointerId);
+    seek(e.clientX);
+  };
+  handle.onpointermove = (e) => {
+    if (handle.hasPointerCapture(e.pointerId)) {
+      e.stopPropagation();
+      seek(e.clientX);
+    }
+  };
+  handle.onpointerup = (e) => e.stopPropagation();
+  handle.ondblclick = () => slide(0.5);
+  handle.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      slide(split() + (e.key === 'ArrowRight' ? 0.02 : -0.02));
+    } else if (e.key === 'Home') slide(0.05);
+    else if (e.key === 'End') slide(0.95);
+  };
   const origin = new Vector3(),
     delta = new Vector3();
   const box = new Box3();
@@ -165,7 +207,8 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
       const geo = geometry(xyz);
       if (fine) toCreasedNormals(geo, 0.55);
       const mesh = new Mesh(geo, mat);
-      const pos = new Box3().setFromArray(xyz).getCenter(new Vector3());
+      const bodyBounds = new Box3().setFromArray(xyz);
+      const pos = bodyBounds.getCenter(new Vector3());
       const direction = pos.clone().sub(center);
       if (direction.length() < 1e-5) direction.set(0, 0, index % 2 === 0 ? 1 : -1);
       const lines = new LineSegments(
@@ -189,11 +232,12 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
         index,
         side,
         position: pos,
+        bodyBounds,
         cutKey: '',
         xyz,
       };
     });
-    return { root, bodies };
+    return { root, bodies, box: bounds(item) };
   }
   let views: ReturnType<typeof create>[] = [];
   function clear() {
@@ -220,8 +264,11 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
     delta.copy(translation(items, state.center));
     box.copy(bounds(items[0]));
     if (items.length > 1) box.union(bounds(items[1]).translate(delta));
-    box.getCenter(origin);
-    span = Math.max(0.001, box.getSize(new Vector3()).length());
+    // Retain the common clipping plane even when fitting one drawing's model.
+    const fitBox = state.layout === 'drawing' ? views[state.active].box.clone() : box;
+    if (fitBox !== box && state.active) fitBox.translate(delta);
+    fitBox.getCenter(origin);
+    span = Math.max(0.001, fitBox.getSize(new Vector3()).length());
     if (state.isolate >= 0) {
       const part = items[state.active]?.parts[state.isolate];
       if (part) {
@@ -279,7 +326,11 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
         if (amt && items[side].parts.length > 1)
           group.position.z +=
             ((spread * (b.position.z - (side ? origin.z - delta.z : origin.z))) / span) * 2;
-        if (amt && items[side].format === 'DEMO' && items[side].parts.length > 4) {
+        const motion = items[side].parts[index].motion;
+        if (amt && motion) {
+          group.position.copy(shift).sub(origin);
+          group.position.z += spread * motion.level * 0.67;
+        } else if (amt && items[side].format === 'DEMO' && items[side].name.startsWith('FH-110')) {
           const tier =
             index < 4 ? [-0.6, 0.25, 1.1, 0.67][index] : [0, 0.57, -0.63][(index - 4) % 3];
           group.position.copy(shift).sub(origin);
@@ -339,6 +390,7 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
     const u = w / 2 + input.pan.x + p.x * unit,
       t = h / 2 + input.pan.y - p.y * unit;
     if (u < 0 || t < 0 || u > w || t > h) return;
+    if (wipe && i !== +(u >= w * split())) return;
     return { x: x + u, y: y + t };
   }
   function annotate() {
@@ -353,13 +405,30 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
     nodes.push(`<svg class="axes3" viewBox="0 0 68 68">${axes}</svg>`);
     for (const { side, x, y, w, h } of viewport) {
       const metric = fields?.[side],
-        d = bounds(items[side]).getSize(new Vector3());
+        shape = state.isolate < 0 ? views[side].box : views[side].bodies[state.isolate].bodyBounds,
+        d = shape.getSize(new Vector3());
+      const tag = wipe && side ? 'right:14px' : 'left:' + (x + 14) + 'px';
       nodes.push(
-        `<span class="tile3 label${side}" style="left:${x + 14}px;top:${y + 11}px"><b>${side ? 'B' : 'A'}</b> ${d
-          .toArray()
-          .map((n) => fmt(n, 2))
-          .join(' × ')} mm</span>`,
+        `<span class="tile3 label${side}" style="${tag};top:${y + 11}px"><b>${side ? 'B' : 'A'}</b> ${
+          wipe
+            ? ''
+            : d
+                .toArray()
+                .map((n) => fmt(n, 2))
+                .join(' × ') + ' mm'
+        }</span>`,
       );
+      if (state.dimensions && !wipe && !state.explode && !turning)
+        nodes.push(
+          extensionLines(
+            shape,
+            (side ? delta.clone() : new Vector3()).sub(origin),
+            rot,
+            { side, x, y, w, h },
+            unit,
+            input.pan,
+          ),
+        );
       if (state.style === 'delta' && metric && metric.max > 1e-7 && state.isolate < 0) {
         const p = screen(
           new Vector3()
@@ -392,9 +461,14 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
     const size = bar * ([5, 2, 1].find((s) => s * bar * unit <= 90) ?? 1);
     nodes.push(`<span class="ruler3" style="width:${size * unit}px">${fmt(size, 6)} mm</span>`);
     overlay.innerHTML = nodes.join('');
-    if (viewport.length === 2) overlay.append(divider);
+    if (viewport.length === 2 && !wipe) overlay.append(divider);
+    handle.hidden = !wipe;
+    if (wipe) {
+      handle.style.left = split() * 100 + '%';
+      handle.setAttribute('aria-valuenow', String(Math.round(split() * 100)));
+    }
   }
-  function render(force = false) {
+  function render(force = false, exportScale = 0) {
     if (
       !items.length ||
       !el.clientWidth ||
@@ -404,22 +478,26 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
       return;
     const W = el.clientWidth,
       H = el.clientHeight;
-    const ratio = Math.min(2, window.devicePixelRatio, Math.sqrt(5200000 / (W * H)));
+    const ratio = Math.min(
+      exportScale || Math.min(2, window.devicePixelRatio),
+      Math.sqrt(5200000 / (W * H)),
+    );
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))
       renderer.setSize(W, H, false);
-    const single = state.isolate >= 0 || items.length < 2 || state.layout !== 'pair';
-    const row = !single && W / H > 1.13;
-    const w = single || !row ? W : W / 2,
-      h = single || row ? H : H / 2;
+    wipe = state.layout === 'wipe' && state.isolate < 0 && items.length === 2;
+    const single = !wipe && (state.isolate >= 0 || items.length < 2 || state.layout !== 'pair');
+    const row = !single && !wipe && W / H > 1.13;
+    const w = row ? W / 2 : W,
+      h = single || row || wipe ? H : H / 2;
     // Bound the rotated solids themselves. A box wastes up to 40% of the view on round parts.
     const R = new Matrix4().makeRotationFromQuaternion(input.rot).elements;
     let rx = span * 0.03,
       ry = span * 0.03;
     for (const { bodies } of views)
-      for (const { xyz: p, group } of bodies) {
-        if (!group.visible) continue;
-        const q = group.position;
+      for (const { xyz: p, group, side } of bodies) {
+        if (!group.visible || (state.layout === 'drawing' && side !== state.active)) continue;
+        const q = turning ? origin.clone().negate() : group.position;
         for (let i = 0; i < p.length; i += 3) {
           const x = p[i] + q.x,
             y = p[i + 1] + q.y,
@@ -429,7 +507,22 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
         }
       }
     spanUniform.value = span;
-    const fit = Math.min((w - 36) / (2 * rx), (h - 64) / (2 * ry));
+    const dimensioned = state.dimensions && !wipe && !state.explode && !turning;
+    if (dimensioned) {
+      const shape =
+        state.isolate >= 0
+          ? views[state.active].bodies[state.isolate].bodyBounds
+          : state.layout === 'drawing'
+            ? views[state.active].box
+            : box;
+      const corners = shape.getSize(new Vector3()).multiplyScalar(0.5);
+      rx = Math.abs(R[0]) * corners.x + Math.abs(R[4]) * corners.y + Math.abs(R[8]) * corners.z;
+      ry = Math.abs(R[1]) * corners.x + Math.abs(R[5]) * corners.y + Math.abs(R[9]) * corners.z;
+    }
+    const fit = Math.min(
+      (w - (dimensioned ? 112 : 42)) / (2 * rx),
+      (h - (dimensioned ? 110 : 74)) / (2 * ry),
+    );
     unit = Math.max(0.0000001, fit * input.zoom);
     const pan = input.pan;
     camera.left = (-w / 2 - pan.x) / unit;
@@ -452,28 +545,33 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
     viewport.length = 0;
     for (let j = 0; j < (single ? 1 : 2); j++) {
       const side = single
-        ? state.isolate >= 0
+        ? state.isolate >= 0 || state.layout === 'drawing'
           ? state.active
           : state.layout === 'b' && items.length > 1
             ? 1
             : 0
         : j;
       const x = row ? w * j : 0,
-        y = row ? 0 : h * j;
+        y = row || wipe ? 0 : h * j;
       viewport.push({ x, y, w, h, side });
       views.forEach(({ root }, i) => {
         root.visible = i === side;
         root.quaternion.copy(input.rot);
       });
       renderer.setViewport(x, H - y - h, w, h);
-      renderer.setScissor(x, H - y - h, w, h);
+      const border = Math.round(w * split() * ratio) / ratio;
+      if (wipe) renderer.setScissor(j ? border : 0, 0, j ? w - border : border, h);
+      else renderer.setScissor(x, H - y - h, w, h);
       renderer.render(scene, camera);
     }
     renderer.setScissorTest(false);
     annotate();
   }
   function pick(x: number, y: number) {
-    const view = viewport.find((v) => x >= v.x && x < v.x + v.w && y >= v.y && y < v.y + v.h);
+    if (turning) return;
+    const view = wipe
+      ? viewport[+(x >= el.clientWidth * split())]
+      : viewport.find((v) => x >= v.x && x < v.x + v.w && y >= v.y && y < v.y + v.h);
     if (!view) return;
     const { side, w, h } = view;
     const bodies = views[side].bodies.filter((b) => b.group.visible);
@@ -516,35 +614,96 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
     slice,
     level,
     input,
+    drive(angle: number | null) {
+      turning = angle !== null;
+      const a = angle ?? 0;
+      for (const { bodies } of views)
+        for (const b of bodies) {
+          const m = items[b.side].parts[b.index].motion;
+          if (!m) continue;
+          const [x, y] = m.pivot,
+            r = m.spin * a,
+            c = m.orbit * a;
+          b.group.rotation.z = r;
+          b.group.position
+            .set(
+              x * (Math.cos(c) - Math.cos(r)) - y * (Math.sin(c) - Math.sin(r)),
+              x * (Math.sin(c) - Math.sin(r)) + y * (Math.cos(c) - Math.cos(r)),
+              0,
+            )
+            .sub(origin);
+        }
+      if (turning) render();
+      else refresh();
+    },
     mark(points: Pick[]) {
       marks = points;
       render();
     },
     capture() {
-      render(true);
+      // Re-render for the target sheet density instead of upscaling the viewport.
+      render(true, Math.min(4, Math.max(2, 1500 / Math.max(1, el.clientWidth))));
       const out = document.createElement('canvas');
       out.width = canvas.width;
       out.height = canvas.height;
       const ctx = out.getContext('2d')!;
-      ctx.fillStyle = '#12212c';
+      ctx.fillStyle = '#142330';
       ctx.fillRect(0, 0, out.width, out.height);
       ctx.drawImage(canvas, 0, 0);
       ctx.scale(renderer.getPixelRatio(), renderer.getPixelRatio());
+      render(true);
       ctx.font = 'bold 13px monospace';
       for (const v of viewport) {
-        ctx.fillStyle = v.side ? '#c7f66a' : '#ffa36c';
+        ctx.fillStyle = v.side ? '#63e6d8' : '#ffa36c';
+        ctx.textAlign = wipe && v.side ? 'right' : 'left';
         ctx.fillText(
           (v.side ? 'B' : 'A') +
             '   ' +
-            bounds(items[v.side])
+            (state.isolate < 0 ? views[v.side].box : views[v.side].bodies[state.isolate].bodyBounds)
               .getSize(new Vector3())
               .toArray()
               .map((n) => fmt(n, 2))
               .join(' × ') +
             ' mm',
-          v.x + 15,
+          wipe && v.side ? v.w - 15 : v.x + 15,
           v.y + 24,
         );
+      }
+      ctx.textAlign = 'left';
+      // Mirror the projected dimension overlay into both PNG and print capture.
+      for (const group of overlay.querySelectorAll('.extentGraphic')) {
+        ctx.save();
+        ctx.strokeStyle = '#9bebe4';
+        ctx.lineWidth = 1.1;
+        for (const path of group.querySelectorAll('path'))
+          ctx.stroke(new Path2D(path.getAttribute('d')!));
+        for (const r of group.querySelectorAll('rect')) {
+          ctx.fillStyle = '#143137';
+          ctx.beginPath();
+          ctx.roundRect(
+            r.x.baseVal.value,
+            r.y.baseVal.value,
+            r.width.baseVal.value,
+            r.height.baseVal.value,
+            3,
+          );
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#cefff7';
+        ctx.font = '11px monospace';
+        ctx.textAlign = 'center';
+        for (const n of group.querySelectorAll('text'))
+          ctx.fillText(
+            n.textContent ?? '',
+            Number(n.getAttribute('x')),
+            Number(n.getAttribute('y')),
+          );
+        ctx.restore();
+      }
+      if (wipe) {
+        ctx.fillStyle = '#68d9d7';
+        ctx.fillRect(el.clientWidth * split(), 0, 1.5, el.clientHeight);
       }
       if (state.style === 'delta' && fields) {
         const x = el.clientWidth / 2 - 65,

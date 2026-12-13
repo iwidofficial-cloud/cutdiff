@@ -56,10 +56,12 @@ try {
     );
   await nonempty();
   await shot('studio-ko');
-  assert.match(await q('#numbers3').innerText(), /1,009.248/);
   await click('#lang');
   await shot('studio-en');
   await click('#lang');
+  await select('#spec3', '0');
+  await click('[data-layout=pair]');
+  assert.match(await q('#numbers3').innerText(), /1,009.248/);
   const area = await canvas.boundingBox(),
     stage = q('#viewport3');
   const start = await canvas.screenshot();
@@ -98,7 +100,7 @@ try {
   assert.ok((await dl('PNG')).data.length > 10000);
   assert.match((await dl('CSV')).data.toString(), /Mass_g/);
   const meta = JSON.parse((await dl('JSON')).data.toString());
-  assert.equal(meta.version, '0.3.0');
+  assert.equal(meta.version, '1.1.3');
   assert.deepEqual(meta.models[0].dims, [110, 110, 29]);
   assert.equal(meta.section.axis, 'X');
   await click('#close');
@@ -135,6 +137,7 @@ try {
   await click('#reset3');
   assert.match(await q('#part3').innerText(), /110 × 110 × 29/);
   await load('#inputA', [glb.path, stl.path]);
+  await click('[data-layout=pair]');
   const data = await q('#numbers3').innerText();
   assert.match(data, /110\s+110/);
   assert.match(data, /29\s+29/);

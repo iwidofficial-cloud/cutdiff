@@ -161,7 +161,7 @@ export function report(m: Model, names: string[]) {
   }));
   return {
     tool: 'IWID CutDiff',
-    version: '0.3.0',
+    version: '1.1.3',
     currency: 'KRW',
     note: restriction(),
     revisions,

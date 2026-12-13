@@ -2,7 +2,7 @@ import { readDXF, type Drawing, type Part, type Unit } from '../src/index.ts';
 import { measureViews } from '../src/geometry.ts';
 import { paths } from '../src/dxf.ts';
 import { Arc } from '@flatten-js/core';
-import { analyze, validate, type Item3 } from './mesh.ts';
+import { analyze, validate, references, type Item3 } from './mesh.ts';
 import { createStage } from './scene.ts';
 import { t } from './report.ts';
 import { fmt } from './view.ts';
@@ -18,7 +18,15 @@ import {
   type Pt,
   type Ring,
 } from './trace.ts';
-import { dwgProfile, hints, meridian, reconstruct, type Evidence, type Label } from './restore.ts';
+import {
+  dwgProfile,
+  hints,
+  meridian,
+  reconstruct,
+  openingCircle,
+  type Evidence,
+  type Label,
+} from './restore.ts';
 
 const el = (id: string) => document.getElementById(id)!;
 const sel = (id: string) => el(id) as HTMLSelectElement;
@@ -100,6 +108,7 @@ export function provenance(e: Evidence) {
     names(e.scale) +
     (e.method === 'plate' ? ' / ' + t('두께 ', 'Thickness ') + names(e.depth) : '') +
     (e.pockets?.length ? t(' · 막힌 홈 ', ' · Pockets ') + e.pockets.length : '') +
+    (e.correctedCircles ? t(' · 수동 보정 ', ' · Edited circles ') + e.correctedCircles : '') +
     (e.resized ? t(' · 크기 조정됨', ' · resized') : '') +
     (e.notices ? t(' · 해석 경고 ', ' · Reader notices ') + e.notices : '')
   );
@@ -174,6 +183,33 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
     busy = false,
     mesh = false;
   const pockets = new Map<number, number>();
+  const edit = sel('boreIndex'),
+    bore = el('boreTools') as HTMLDetailsElement;
+  const edited = new Set<number>();
+  function boreValues() {
+    const h = profile?.holes[+edit.value],
+      o = profile?.outer;
+    const k = o ? width.valueAsNumber / o.w : 0;
+    input('boreX').value = h && o && k ? nice((h.x - o.x + o.w / 2) * k) : '';
+    input('boreY').value = h && o && k ? nice((o.y + o.h / 2 - h.y) * k) : '';
+    input('boreDiameter').value = h && k ? nice(h.w * k) : '';
+  }
+  function circles(selected = edit.value) {
+    edit.replaceChildren(new Option(t('새 원 추가', 'New circle'), '-1'));
+    profile?.holes.forEach((h, i) => {
+      if (h.radius && !skip.has(i))
+        edit.add(
+          new Option(
+            i + 1 + ' · Ø' + fmt((h.w * width.valueAsNumber) / profile!.outer.w, 3),
+            String(i),
+          ),
+        );
+    });
+    edit.value = selected;
+    if (edit.selectedIndex < 0) edit.selectedIndex = 0;
+    btn('boreUndo').disabled = !edited.size;
+    boreValues();
+  }
   const opening = sel('opening'),
     pocketDepth = input('pocketDepth');
   function pocketValue() {
@@ -352,6 +388,8 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
       method: mesh ? 'mesh' : turn ? 'turn' : 'plate',
       widthMm: width.valueAsNumber,
       thicknessMm: mesh || turn ? undefined : depth.valueAsNumber,
+      correctedCircles:
+        !turn && edited.size ? [...edited].filter((i) => !skip.has(i)).length : undefined,
       layers: part?.layers,
       unit: isDwg ? unit : undefined,
       notices: native?.notices,
@@ -359,6 +397,7 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
       rectified: base !== original && !isDwg,
     };
     show('depthBox', !turn);
+    show('boreTools', !isDwg && !turn && !!profile);
     text('widthBasis', names(scale));
     text('depthBasis', names(basis));
     paint();
@@ -418,6 +457,7 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
       if (previous && !skip.has(+previous)) opening.value = previous;
       if (opening.selectedIndex < 0 && opening.length) opening.selectedIndex = 0;
       pocketValue();
+      if (!isDwg && !turn) circles();
       const rebuilt = reconstruct(file.name, profile, meta, skip, part, pockets);
       if (!isDwg && !blind) dxf = rebuilt.dxf;
       present(rebuilt.model, rebuilt.stats);
@@ -440,7 +480,11 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
   function select(i: number) {
     part = views[i];
     index = i;
-    profile = profiles[i];
+    profile = profiles[i] ? { ...profiles[i], holes: profiles[i].holes.slice() } : undefined;
+    edited.clear();
+    edit.replaceChildren();
+    bore.hidden = true;
+    bore.open = false;
     skip = new Set();
     pockets.clear();
     sel('profileNo').value = String(i);
@@ -646,6 +690,7 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
     let done = false;
     function finish(item?: Item3) {
       if (done) return;
+      if (item && !isDwg) references.set(item, original);
       done = true;
       signal.removeEventListener('abort', cancel);
       controller.abort();
@@ -705,6 +750,52 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
       update();
     };
     opening.onchange = pocketValue;
+    edit.onchange = boreValues;
+    btn('boreSet').onclick = () => {
+      if (!profile || isDwg || action || busy || kind.value !== 'plate') return;
+      const previous = profile.holes.slice();
+      const i = +edit.value < 0 ? previous.length : +edit.value;
+      const fields = ['boreX', 'boreY', 'boreDiameter'].map((k) => [k, input(k).value]);
+      const old = edited.has(i);
+      try {
+        profile.holes[i] = openingCircle(
+          profile.outer,
+          width.valueAsNumber,
+          input('boreX').valueAsNumber,
+          input('boreY').valueAsNumber,
+          input('boreDiameter').valueAsNumber,
+        );
+        edited.add(i);
+        update();
+        if (!result) throw Error(el('restoreError').textContent ?? '');
+        circles(String(i));
+        opening.value = String(i);
+        pocketValue();
+      } catch {
+        profile.holes = previous;
+        if (!old) edited.delete(i);
+        update();
+        for (const [k, v] of fields) input(k).value = v;
+        text(
+          'restoreError',
+          t(
+            '적용하지 않았습니다. 중심과 지름, 다른 윤곽과의 겹침을 확인하세요.',
+            'Edit skipped. Check the centre, diameter and clearance from other contours.',
+          ),
+        );
+      }
+    };
+    btn('boreUndo').onclick = () => {
+      if (!profile || isDwg) return;
+      profile.holes = profiles[index].holes.slice();
+      for (const i of edited)
+        if (i >= profile.holes.length) {
+          pockets.delete(i);
+          skip.delete(i);
+        }
+      edited.clear();
+      update();
+    };
     btn('usePocket').onclick = () => {
       const d = pocketDepth.valueAsNumber;
       if (!(d > 0 && d < depth.valueAsNumber)) {
@@ -766,6 +857,18 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
         return;
       }
       const i = profile?.holes.findIndex((r) => inside(p, r)) ?? -1;
+      if (profile && bore.open && !bore.hidden && inside(p, profile.outer)) {
+        if (i >= 0 && profile.holes[i].radius && !skip.has(i)) {
+          edit.value = String(i);
+          boreValues();
+        } else if (i < 0) {
+          const o = profile.outer,
+            k = width.valueAsNumber / o.w;
+          input('boreX').value = nice((p[0] - o.x + o.w / 2) * k);
+          input('boreY').value = nice((o.y + o.h / 2 - p[1]) * k);
+        }
+        return;
+      }
       if (i >= 0) {
         toggle(i);
         return;

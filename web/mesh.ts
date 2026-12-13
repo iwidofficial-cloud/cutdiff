@@ -18,13 +18,25 @@ export interface Body3 {
   name: string;
   xyz: Float32Array;
   color?: number;
+  motion?: { pivot: [number, number]; spin: number; orbit: number; level: number };
 }
 export interface Item3 {
   name: string;
   parts: Body3[];
   format: string;
+  // Plate openings in mm, measured from the lower left of the top-view bounds.
+  openings?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    diameter?: number;
+    depth?: number;
+  }[];
   reconstruction?: import('./restore.ts').Evidence;
 }
+// Keep the source image in this tab only. It never enters a model or worker message.
+export const references = new WeakMap<Item3, HTMLCanvasElement>();
 export const MAX_TRIANGLES = 400000;
 export const MAX_PARTS = 256;
 export function validate(m: Item3) {
@@ -49,9 +61,18 @@ export function scaled(item: Item3, factor: Vector3) {
     f = factor.toArray();
   return validate({
     ...item,
+    openings: item.openings?.map((o) => ({
+      x: o.x * f[0],
+      y: o.y * f[1],
+      width: o.width * f[0],
+      height: o.height * f[1],
+      diameter: o.diameter && f[0] === f[1] ? o.diameter * f[0] : undefined,
+      depth: o.depth === undefined ? undefined : o.depth * f[2],
+    })),
     reconstruction: item.reconstruction ? { ...item.reconstruction, resized: true } : undefined,
     parts: item.parts.map((p) => ({
       ...p,
+      motion: undefined,
       xyz: p.xyz.map((x, i) => (x - c[i % 3]) * f[i % 3] + c[i % 3]),
     })),
   });
@@ -140,7 +161,16 @@ export function prism(
 export function fromPart(p: Part, t: number, name: string, pockets?: Map<number, number>): Item3 {
   const loops = p.contours.map((c) => points(c).map((q) => new Vector2(q.x, q.y)));
   const xyz = prism(loops, t, 0, pockets);
-  return validate({ name, format: 'DXF', parts: [{ name: 'Plate', xyz }] });
+  const origin = p.contours[0].bounds;
+  const openings = p.contours.slice(1).map((c, i) => ({
+    x: c.center.x - origin.xmin,
+    y: c.center.y - origin.ymin,
+    width: c.bounds.xmax - c.bounds.xmin,
+    height: c.bounds.ymax - c.bounds.ymin,
+    diameter: c.radius ? 2 * c.radius : undefined,
+    depth: pockets?.get(i + 1),
+  }));
+  return validate({ name, format: 'DXF', parts: [{ name: 'Plate', xyz }], openings });
 }
 export function analyze(item: Item3) {
   let area = 0,

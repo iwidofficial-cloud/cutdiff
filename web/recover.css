@@ -277,10 +277,12 @@
   text-decoration: line-through;
   color: var(--dim);
 }
-#pocketTools {
+#pocketTools,
+#boreTools {
   margin-top: 10px;
 }
-#pocketTools summary {
+#pocketTools summary,
+#boreTools summary {
   cursor: pointer;
   font-weight: 600;
   color: #344c52;
@@ -305,13 +307,22 @@
 #pocketDepth {
   width: 98px;
 }
-#opening {
+#boreTools input {
+  width: 90px;
+}
+#boreSet {
+  background: #184c55;
+  color: white;
+}
+#opening,
+#boreIndex {
   max-width: 100%;
 }
 #cutChoices button.blind {
   background: #7251a9;
 }
-#pocketTools small {
+#pocketTools small,
+#boreTools small {
   color: var(--dim);
   font-size: 12px;
 }

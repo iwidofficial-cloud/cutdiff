@@ -113,6 +113,21 @@
         data-en="Purple marks a blind pocket. The flat DXF download is disabled while pockets are active."
       ></small>
     </details>
+    <details id="boreTools" hidden>
+      <summary data-ko="원형 구멍 추가·수정" data-en="Add or edit circular holes"></summary>
+      <div class="pocket-row">
+        <select id="boreIndex" aria-label="Circular hole"></select>
+        <label>X<input id="boreX" type="number" min="0" step="any" /></label>
+        <label>Y<input id="boreY" type="number" min="0" step="any" /></label>
+        <label>Ø<input id="boreDiameter" type="number" min="0" step="any" /></label>
+        <button id="boreSet" data-ko="구멍 적용" data-en="Apply circle"></button>
+        <button id="boreUndo" data-ko="원형 수정 초기화" data-en="Reset circles"></button>
+      </div>
+      <small
+        data-ko="외곽의 왼쪽 아래 기준 중심 좌표와 지름(mm)입니다. 도면에서 원을 선택하거나 빈 곳을 눌러 중심을 지정하세요. 폭을 바꾸면 구멍도 비례해 바뀝니다."
+        data-en="Centre from the lower left of the outer bounds and diameter in mm. Pick a circle or click empty space to set a centre. Width rescales the holes."
+      ></small>
+    </details>
     <div id="restoreError" role="status"></div>
   </div>
   <div class="restore-foot">
