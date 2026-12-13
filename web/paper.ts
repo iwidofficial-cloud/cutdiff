@@ -1,3 +1,4 @@
+import { closePaths, cubic, type Stroke } from './vector.ts';
 import { getDocument, PDFWorker, OPS } from 'pdfjs-dist';
 import { localWorker } from './local-worker.ts';
 import { candidates, distance, ring, type Pt, type Ring, type Profile } from './trace.ts';
@@ -38,7 +39,7 @@ function vectorPaths(
     dash = false;
   const stack: { matrix: DOMMatrix; dash: boolean }[] = [],
     closed: Ring[] = [],
-    open: Pt[][] = [];
+    open: Stroke[] = [];
   let budget = 400000;
   const add = (p: Pt[], close: boolean, curved = false) => {
     if (p.length < 2) return;
@@ -50,7 +51,7 @@ function vectorPaths(
       const loop = ring(p, 0.08, curved);
       if (loop && loop.x >= 0 && loop.y >= 0 && loop.x <= width && loop.y <= height)
         closed.push(loop);
-    } else open.push(p);
+    } else open.push({ path: p, curved });
   };
   for (let i = 0; i < fn.length; i++) {
     const op = fn[i],
@@ -86,24 +87,23 @@ function vectorPaths(
         p = [point()];
         curved = false;
       } else if (kind === 1) p.push(point());
-      else if (kind === 2 && p.length) {
+      else if ((kind === 2 || kind === 3) && p.length) {
         curved = true;
-        const u = p[p.length - 1],
-          v = point(),
-          q = point(),
-          z = point();
-        const n = Math.max(
-          2,
-          Math.min(48, Math.ceil((distance(u, v) + distance(v, q) + distance(q, z)) / 5)),
-        );
-        budget -= n;
-        for (let k = 1; k <= n; k++) {
-          const t = k / n,
-            s = 1 - t;
-          const f = (i: number) =>
-            s * s * s * u[i] + 3 * s * s * t * v[i] + 3 * s * t * t * q[i] + t * t * t * z[i];
-          p.push([f(0), f(1)]);
+        const n = p.length;
+        if (kind === 2) cubic(p, point(), point(), point());
+        else {
+          const a = p[n - 1],
+            b = point(),
+            d = point();
+          cubic(
+            p,
+            [(a[0] + 2 * b[0]) / 3, (a[1] + 2 * b[1]) / 3],
+            [(d[0] + 2 * b[0]) / 3, (d[1] + 2 * b[1]) / 3],
+            d,
+          );
         }
+        budget -= p.length - n;
+        if (budget < 0) return [];
       } else if (kind === 4) {
         add(p, true, curved);
         p = [];
@@ -116,36 +116,7 @@ function vectorPaths(
       curved,
     );
   }
-  // Join separate strokes only where exactly two path ends meet.
-  const key = (p: Pt) => Math.round(p[0] * 4) + ',' + Math.round(p[1] * 4);
-  const nodes = new Map<string, number[]>(),
-    used = new Set<number>();
-  open.forEach((p, i) => {
-    for (const k of [key(p[0]), key(p[p.length - 1])]) {
-      if (!nodes.has(k)) nodes.set(k, []);
-      nodes.get(k)!.push(i);
-    }
-  });
-  for (let i = 0; i < open.length; i++) {
-    if (used.has(i)) continue;
-    const p = [...open[i]];
-    used.add(i);
-    while (p.length < 12000) {
-      const end = key(p[p.length - 1]);
-      if (end === key(p[0])) {
-        add(p, true);
-        break;
-      }
-      const links = nodes.get(end);
-      if (links?.length !== 2) break;
-      const next = links.find((n) => !used.has(n));
-      if (next === undefined) break;
-      const part = open[next];
-      used.add(next);
-      if (part.length > 12000) break;
-      p.push(...(key(part[0]) === end ? part : part.reverse()).slice(1));
-    }
-  }
+  for (const { path, curved } of closePaths(open)) add(path, true, curved);
   return candidates(closed, width, height);
 }
 

@@ -78,7 +78,9 @@ const css =
   '\n' +
   (await read('web/recover.css')) +
   '\n' +
-  (await read('web/workbench.css'));
+  (await read('web/workbench.css')) +
+  '\n' +
+  (await read('web/edit.css'));
 const studio = (await read('web/studio.html')) + (await read('web/recover.html'));
 const html = (await read('web/index.html'))
   .replace('<!--STUDIO-->', () => studio)
@@ -97,6 +99,14 @@ await writeFile('dist/index.html', html);
 for (const d of demos)
   for (let i = 0; i < 2; i++)
     await writeFile('dist/examples/' + d.code + (i ? '-B' : '-A') + '.dxf', d.files[i]);
-for (const file of ['CD-120.pdf', 'CD-120-scan.pdf', 'CD-120.jpg', 'CD-120.dwg', 'CD-090.dwg'])
+for (const file of [
+  'CD-120.pdf',
+  'CD-120-scan.pdf',
+  'CD-120.jpg',
+  'CD-120.dwg',
+  'CD-090.dwg',
+  'CD-144.pdf',
+  'CD-144-tilt.jpg',
+])
   await copyFile('examples/' + file, 'dist/examples/' + file);
 console.log('Built offline app (' + Buffer.byteLength(html) + ' bytes) and drawing examples.');

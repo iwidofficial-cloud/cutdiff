@@ -18,25 +18,34 @@ export interface Evidence {
   thicknessMm?: number;
   throughCuts?: number;
   correctedCircles?: number;
+  dimensionConflict?: boolean;
   pockets?: { opening: number; depthMm: number; xMm: number; yMm: number }[];
   layers?: string[];
   unit?: string;
   notices?: number;
   version?: string;
   rectified?: boolean;
+  trace?: { refined: boolean; skewDegrees: number; repairedPixels: number };
   resized?: boolean;
 }
 export function hints(profiles: Profile[], index: number, labels: Label[], paperScale = 0) {
   const r = profiles[index].outer;
+  const normalize = (s: string) => s.normalize('NFKC').replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
   const text = labels
-    .map((l) => l.value)
+    .map((l) => normalize(l.value))
     .join(' ')
     .replace(/\s+/g, ' ')
     .toUpperCase();
-  const triple =
-    /\b(?:W\s*)?(\d+(?:\.\d+)?)\s*[X×*]\s*(?:H\s*)?(\d+(?:\.\d+)?)\s*[X×*]\s*(?:T\s*)?(\d+(?:\.\d+)?)\s*MM\b/.exec(
-      text,
-    );
+  const fits = (w: number, h: number) =>
+    w > 0 && h > 0 && Math.abs(((w / h) * r.h) / r.w - 1) < 0.025;
+  const triples = [
+    ...text.matchAll(
+      /(?<![\d.,])(?:W\s*)?(\d+(?:\.\d+)?)\s*(?:MM\s*)?[X×*]\s*(?:H\s*)?(\d+(?:\.\d+)?)\s*(?:MM\s*)?[X×*]\s*(?:T\s*)?(\d+(?:\.\d+)?)\s*MM\b/g,
+    ),
+  ];
+  const matching = triples.filter((m) => fits(+m[1], +m[2]) || fits(+m[2], +m[1]));
+  const ambiguous = new Set(matching.map((m) => [+m[1], +m[2], +m[3]].join('/'))).size > 1;
+  const triple = matching[0] ?? triples[0];
   const a = Number(
     triple?.[1] ??
       text.match(/(?:WIDTH|가로|너비|폭)\s*[:=]?\s*(\d+(?:\.\d+)?)/)?.[1] ??
@@ -56,11 +65,13 @@ export function hints(profiles: Profile[], index: number, labels: Label[], paper
     depth = 3;
   let scale: Evidence['scale'] = paperScale ? 'paper' : 'assumed',
     basis: Evidence['depth'] = 'default';
-  const fits = (w: number, h: number) =>
-    w > 0 && h > 0 && Math.abs(((w / h) * r.h) / r.w - 1) < 0.025;
   const metric =
-    /(?:^|[^A-Z])MM(?:$|[^A-Z])|밀리미터/.test(text) && !/\b(?:INCH|INCHES)\b/.test(text);
-  const nearby = labels.filter((l) => /^\s*\d+(\.\d+)?\s*(MM)?\s*$/i.test(l.value));
+    !ambiguous &&
+    /(?:^|[^A-Z])MM(?:$|[^A-Z])|밀리미터/.test(text) &&
+    !/\b(?:INCH|INCHES)\b/.test(text);
+  const nearby = labels
+    .map((l) => ({ ...l, value: normalize(l.value) }))
+    .filter((l) => /^\s*\d+(\.\d+)?\s*(MM)?\s*$/i.test(l.value));
   const xs = nearby.filter(
     (l) => Math.abs(l.x - r.x) < r.w * 0.34 && Math.abs(Math.abs(l.y - r.y) - r.h / 2) < r.w * 0.32,
   );
@@ -92,7 +103,7 @@ export function hints(profiles: Profile[], index: number, labels: Label[], paper
     depth = (width * side.outer.h) / r.w;
     basis = 'projection';
   }
-  return { width, depth, scale, basis };
+  return { width, depth, scale, basis, ambiguous };
 }
 
 // Measured from the bottom left of the outside bounds. A complete reconstruction

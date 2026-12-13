@@ -120,6 +120,7 @@ export function createBoard(
     );
   };
   surface.onpointerdown = (e) => {
+    if (e.target instanceof Element && e.target.closest('[data-live]')) return;
     if (start) return;
     start = [e.clientX - x, e.clientY - y];
     drag = false;
@@ -150,13 +151,17 @@ export function createBoard(
       if (body && content.contains(body) && !single) focusPart(+body.dataset.body!);
     }
   };
-  surface.ondblclick = () => (zoom === 1 ? magnify(2) : reset());
+  surface.ondblclick = (e) => {
+    if (!(e.target instanceof Element && e.target.closest('[data-live]')))
+      zoom === 1 ? magnify(2) : reset();
+  };
   surface.onkeydown = (e) => {
     if (e.key === '0' || e.key === 'Home') reset();
     else if (['+', '=', '-'].includes(e.key)) magnify(e.key === '-' ? 0.8 : 1.25);
     else return;
     e.preventDefault();
   };
+  let linkedSource: Item3 | undefined;
   let single: Item3 | undefined,
     model: Item3 | undefined,
     index = -1;
@@ -168,6 +173,7 @@ export function createBoard(
     if (!on) return;
     const m = items[state.active];
     if (model !== m || index !== state.isolate) {
+      const indexBefore = index;
       model = m;
       index = state.isolate;
       single = index < 0 ? undefined : { ...m, parts: [m.parts[index]], name: m.parts[index].name };
@@ -177,7 +183,8 @@ export function createBoard(
       src.hidden = src.disabled = !reference;
       if (select.value === 'source' && !reference) select.value = 'top';
       last = '';
-      reset();
+      if (linkedSource !== source[state.active] || index !== indexBefore) reset();
+      linkedSource = source[state.active];
     }
     const cut = select.querySelector<HTMLOptionElement>('[value=section]')!;
     cut.hidden = cut.disabled = state.cut === null;

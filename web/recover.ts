@@ -9,15 +9,7 @@ import { fmt } from './view.ts';
 import { imageSheet, pdfSource, sheet } from './paper.ts';
 import { nativeDrawing } from './local-worker.ts';
 import type { NativeDrawing } from './dwg.ts';
-import {
-  distance,
-  inside,
-  rectify,
-  tracePixels,
-  type Profile,
-  type Pt,
-  type Ring,
-} from './trace.ts';
+import { distance, inside, rectify, traceScan, type Profile, type Pt, type Ring } from './trace.ts';
 import {
   dwgProfile,
   hints,
@@ -27,6 +19,7 @@ import {
   type Evidence,
   type Label,
 } from './restore.ts';
+import { rotatePoint, alignVector } from './precision.ts';
 
 const el = (id: string) => document.getElementById(id)!;
 const sel = (id: string) => el(id) as HTMLSelectElement;
@@ -173,6 +166,9 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
     result: Item3 | undefined,
     dxf = '';
   let views: Part[] = [];
+  let skew = 0,
+    repaired = 0;
+  let ambiguous = false;
   let scale: Evidence['scale'] = 'assumed',
     basis: Evidence['depth'] = 'default',
     index = 0,
@@ -246,6 +242,10 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
       ctx.stroke();
     }
     if (profile && !action) {
+      ctx.save();
+      ctx.translate(base.width / 2, base.height / 2);
+      ctx.rotate((skew * Math.PI) / 180);
+      ctx.translate(-base.width / 2, -base.height / 2);
       draw(profile.outer, '#007975', '#2ebfad28');
       profile.holes.forEach((h, i) =>
         draw(
@@ -262,6 +262,7 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
         ctx.lineTo(canvas.width, profile.outer.y);
         ctx.stroke();
       }
+      ctx.restore();
     }
     if (marks.length) {
       ctx.beginPath();
@@ -395,10 +396,16 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
       notices: native?.notices,
       version: native?.version,
       rectified: base !== original && !isDwg,
+      dimensionConflict: ambiguous || undefined,
+      trace: !isDwg
+        ? { refined: input('preciseScan').checked, skewDegrees: skew, repairedPixels: repaired }
+        : undefined,
     };
     show('depthBox', !turn);
     show('boreTools', !isDwg && !turn && !!profile);
     text('widthBasis', names(scale));
+    if (ambiguous && scale !== 'manual' && scale !== 'calibrated')
+      text('widthBasis', t('치수 후보 중복 · 실측 필요', 'Conflicting sizes · calibrate'));
     text('depthBasis', names(basis));
     paint();
     guide();
@@ -503,6 +510,7 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
       return;
     }
     const hint = hints(profiles, index, labels, paperScale);
+    ambiguous = hint.ambiguous;
     width.value = nice(part?.width ?? hint.width);
     depth.value = nice(hint.depth);
     basis = hint.basis;
@@ -536,11 +544,40 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
     const vector = sel('pathMode').value === 'vector';
     show('contrastBox', !vector);
     show('pathMode', !!vectors.length && base === original);
+    show('traceReview', !vector);
     text('sheetSource', vector ? 'PDF' : isPdf ? t('스캔', 'Scan') : t('사진', 'Photo'));
     try {
-      profiles = vector
-        ? vectors
-        : tracePixels(pixels().data, base.width, base.height, +input('ink').value);
+      skew = repaired = 0;
+      if (vector) {
+        const turned = alignVector(vectors, base.width, base.height);
+        show('traceReview', turned.degrees !== 0);
+        skew = input('preciseScan').checked ? turned.degrees : 0;
+        profiles = skew ? turned.profiles : vectors;
+        text('traceResult', t('PDF 검출 각도 ', 'PDF tilt ') + fmt(turned.degrees, 2) + '°');
+      } else {
+        const precise = input('preciseScan').checked;
+        const scan = traceScan(
+          pixels().data,
+          base.width,
+          base.height,
+          +input('ink').value,
+          precise,
+        );
+        profiles = scan.profiles;
+        skew = scan.degrees;
+        repaired = scan.repaired;
+        text(
+          'traceResult',
+          precise
+            ? t('검출 각도 ', 'Detected tilt ') +
+                fmt(skew, 2) +
+                '° · ' +
+                t('짧은 끊김 보정 ', 'Gap repair ') +
+                repaired +
+                ' px'
+            : t('기본 윤곽 추적', 'Basic tracing'),
+        );
+      }
       sel('profileNo').replaceChildren(
         ...profiles.map(
           (p, i) =>
@@ -735,6 +772,26 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
     sel('nativeUnit').onchange = nativeShape;
     btn('restoreFit').onclick = () => preview?.input.fit();
     input('ink').onchange = detect;
+    input('preciseScan').checked = true;
+    input('preciseScan').onchange = () => {
+      const w = width.value,
+        d = depth.value,
+        keepWidth = scale === 'manual',
+        keepDepth = basis === 'manual';
+      const position = index;
+      detect();
+      if (!profile || index !== position) return;
+      if (keepWidth) {
+        width.value = w;
+        scale = 'manual';
+      }
+      if (keepDepth) {
+        depth.value = d;
+        basis = 'manual';
+      }
+      if (keepWidth || keepDepth) update();
+    };
+    show('traceReview', false);
     input('ink').value = '28';
     sel('pathMode').onchange = detect;
     sel('profileNo').onchange = () => select(+sel('profileNo').value);
@@ -846,7 +903,9 @@ export function recover(file: File, signal: AbortSignal): Promise<Item3 | undefi
       else detect();
     };
     canvas.onclick = (e) => {
-      const p = mapped(e);
+      const raw = mapped(e);
+      const p =
+        raw && !action ? rotatePoint(raw, (-skew * Math.PI) / 180, base.width, base.height) : raw;
       if (!p || busy || isDwg) return;
       if (action) {
         if (marks.length === (action === 'warp' ? 4 : 2)) marks = [];

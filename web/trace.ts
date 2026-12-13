@@ -1,4 +1,5 @@
 // All paths use pixel coordinates with Y down until the final calibration.
+import { inkFit, joinGaps } from './precision.ts';
 export type Pt = [number, number];
 export interface Ring {
   path: Pt[];
@@ -193,6 +194,15 @@ function trimLeaders(r: Ring, tolerance: number) {
 
 // Local integral means reject uneven lighting. A global cutoff retains filled silhouettes.
 export function tracePixels(data: Uint8ClampedArray, w: number, h: number, contrast = 28) {
+  return traceScan(data, w, h, contrast).profiles;
+}
+export function traceScan(
+  data: Uint8ClampedArray,
+  w: number,
+  h: number,
+  contrast = 28,
+  precise = true,
+) {
   if (w < 16 || h < 16 || w * h > 5200000 || data.length !== w * h * 4)
     throw Error('Invalid image size');
   const gray = new Uint8Array(w * h),
@@ -231,6 +241,7 @@ export function tracePixels(data: Uint8ClampedArray, w: number, h: number, contr
         : v < mean - contrast || v < 105 - contrast);
     }
   }
+  const repaired = precise ? joinGaps(mask, w, h) : 0;
   // Walk oriented pixel edges, keeping foreground to the right. Record both inner
   // and outer loops, including apertures in a solid black silhouette.
   const seen = new Uint8Array(stride * (h + 1)),
@@ -300,7 +311,17 @@ export function tracePixels(data: Uint8ClampedArray, w: number, h: number, contr
     );
     if (merged) Object.assign(outer, merged);
   }
-  return candidates(result, w, h, true);
+  const raw = candidates(result, w, h, true);
+  if (!precise || !raw.length) return { profiles: raw, degrees: 0, repaired };
+  const fit = inkFit(gray, w, h, invert);
+  const angle = fit.skew(raw[0].outer);
+  const profiles = candidates(
+    result.map((r) => fit.align(r, angle)),
+    w,
+    h,
+    true,
+  );
+  return { profiles, degrees: (angle * 180) / Math.PI, repaired };
 }
 
 // Rectify a photographed rectangle by inverse projective mapping with bilinear filtering.

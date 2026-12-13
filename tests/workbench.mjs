@@ -164,7 +164,7 @@ try {
   assert.match(await text('#bandBars'), /100%/);
   await click('#export');
   const stats = JSON.parse(await dl('JSON', 'CutDiff-3D.json'));
-  assert.equal(stats.version, '1.1.3');
+  assert.equal(stats.version, '1.2.0');
   assert.equal(stats.deviation[0].distribution.exceeded, 0);
   assert.equal(stats.deviation[0].distribution.thresholdMm, 200);
   await p.keyboard.press('Escape');

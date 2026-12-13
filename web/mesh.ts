@@ -37,6 +37,12 @@ export interface Item3 {
 }
 // Keep the source image in this tab only. It never enters a model or worker message.
 export const references = new WeakMap<Item3, HTMLCanvasElement>();
+// Local editing data only. Neither the source drawing nor a polygon library
+// object needs to enter a worker message or a downloaded inspection report.
+export const plates = new WeakMap<
+  Item3,
+  { loops: Vector2[][]; thickness: number; bottom: number; left: number; low: number }
+>();
 export const MAX_TRIANGLES = 400000;
 export const MAX_PARTS = 256;
 export function validate(m: Item3) {
@@ -59,7 +65,7 @@ export function bounds(item: Item3) {
 export function scaled(item: Item3, factor: Vector3) {
   const c = bounds(item).getCenter(new Vector3()).toArray(),
     f = factor.toArray();
-  return validate({
+  const next = validate({
     ...item,
     openings: item.openings?.map((o) => ({
       x: o.x * f[0],
@@ -76,6 +82,19 @@ export function scaled(item: Item3, factor: Vector3) {
       xyz: p.xyz.map((x, i) => (x - c[i % 3]) * f[i % 3] + c[i % 3]),
     })),
   });
+  const source = plates.get(item);
+  if (source) {
+    const X = (x: number) => (x - c[0]) * f[0] + c[0],
+      Y = (y: number) => (y - c[1]) * f[1] + c[1];
+    plates.set(next, {
+      left: X(source.left),
+      low: Y(source.low),
+      bottom: (source.bottom - c[2]) * f[2] + c[2],
+      thickness: source.thickness * f[2],
+      loops: source.loops.map((path) => path.map((p) => new Vector2(X(p.x), Y(p.y)))),
+    });
+  }
+  return next;
 }
 export function geometry(xyz: Float32Array) {
   const g = new BufferGeometry();
@@ -170,7 +189,9 @@ export function fromPart(p: Part, t: number, name: string, pockets?: Map<number,
     diameter: c.radius ? 2 * c.radius : undefined,
     depth: pockets?.get(i + 1),
   }));
-  return validate({ name, format: 'DXF', parts: [{ name: 'Plate', xyz }], openings });
+  const result = validate({ name, format: 'DXF', parts: [{ name: 'Plate', xyz }], openings });
+  plates.set(result, { loops, thickness: t, bottom: 0, left: origin.xmin, low: origin.ymin });
+  return result;
 }
 export function analyze(item: Item3) {
   let area = 0,

@@ -1,14 +1,30 @@
-# CutDiff 1.1.3 · IWID
+# CutDiff 1.2.0 · IWID
 
-**Read the drawing and rotate the part beside it.** CutDiff links dimensioned views to a 3D model, reconstructs profiles from PDFs and photos, and opens DWG locally. Compare revisions and see how a change in a flat part affects weight, sheet orders and cutting cost.
+**Edit a dimension on the drawing. Watch the model change beside it.** CutDiff updates the geometry, volume and estimated weight as you type. Recover profiles from PDFs and photos, open DWG locally and compare two CAD revisions. A separate sheet costing tool estimates changes in stock and cutting costs.
 
-[Download offline ZIP](https://github.com/iwidofficial-cloud/cutdiff/releases/download/v1.1.3/CutDiff-1.1.3-offline.zip) · [Release notes](https://github.com/iwidofficial-cloud/cutdiff/releases/tag/v1.1.3) · [한국어 사용법](README.ko.md) · [MIT](LICENSE) · [IWID](https://iwid.kr/)
+[Download offline ZIP](https://github.com/iwidofficial-cloud/cutdiff/releases/download/v1.2.0/CutDiff-1.2.0-offline.zip) · [Release notes](https://github.com/iwidofficial-cloud/cutdiff/releases/tag/v1.2.0) · [한국어 사용법](README.ko.md) · [MIT](LICENSE) · [IWID](https://iwid.kr/)
 
-![PG-140 planetary assembly with a linked top drawing and 3D model](preview.png)
+![Editing the diameter of a 3.5 mm deep pocket directly on the drawing](live-en.png)
 
 **Extract the entire ZIP** and open `index.html` in a current WebGL 2 browser. Keep `cad-reader.html` alongside the app for STEP, IGES and BREP. No account, remote conversion or installation is needed.
 
+## Edit a dimension
+
+Open [CD-144.pdf](examples/CD-144.pdf) in slot A, check the 144 × 84 × 6.5 mm plate and choose **Open in 3D Studio**. In the top drawing, click **H1**, type **48** and press Enter. Set **↧** to **3.5**. The centre opening becomes a flat-bottomed pocket. Set its depth to **0** to cut through again. The offline ZIP includes `examples/CD-144-edited.png` for comparison.
+
+| Control | Effect |
+| --- | --- |
+| Blue dimension on the drawing | Edits that axis in mm. Top uses X/Y, front uses X/Z and right uses Y/Z. The X, Y, Z fields below the drawing also work. |
+| H number or opening menu | Moves a cut by its bounding-box centre, measured from the lower left of the plate bounds. Round openings also accept a new diameter. Positive depth is measured from the top face. |
+| Chain | Scales the whole revision proportionally, including its cuts. With the chain off, extruded plates keep opening sizes and centres fixed while the outer profile stretches about the lower left. Changing thickness preserves pocket depth. |
+| Enter or leave the field | Commits the change. Esc reverts the current edit. Use ↶ and ↷ to undo or redo within a revision. Loading or swapping models clears history. |
+| ↑ or ↓ | Steps by 0.1 mm. Hold Shift for 1 mm or Alt for 0.01 mm. |
+
+Use **Drawing + 3D** with the whole model visible. Section dimensions and original images are reference views. Standard meshes, shafts and assemblies resize by axis around the bounds centre. This can turn a circle into an ellipse. Mechanical constraints and gear engagement are not solved. Restore the original size to run the built-in gear motion again. The separate Size panel scales the entire model. A size edit clears earlier distance results and measurements. The original file and the independent costing workspace stay unchanged.
+
 ## Explore a design
+
+![PG-140 planetary assembly with a linked top drawing and 3D model](preview.png)
 
 The PG-140 example opens with three planets in A and four in B. **Run gears** drives a 24-tooth sun inside a stationary 72-tooth ring. Four turns of the sun produce one turn of the carrier. This synthetic example illustrates motion only. Measurements and geometry exports use the rest position.
 
@@ -42,6 +58,8 @@ The SVG schedule and opening CSV use the final plate geometry. H numbers match t
 | Synthetic input in `examples/` | Expected result |
 | --- | --- |
 | [CD-120.pdf](examples/CD-120.pdf) | Seven cuts including two obround slots on page 1. A shaft 120 mm long and 48 mm across at its largest step on page 2 |
+| [CD-144.pdf](examples/CD-144.pdf) | Page 1 has tiny gaps between four separate strokes and separate cubic arcs. Page 2 is rotated 8°. Both are 144 × 84 × 6.5 mm with seven through cuts. |
+| [CD-144-tilt.jpg](examples/CD-144-tilt.jpg) | Enter 144 mm width and 6.5 mm thickness. Compare detected tilt and height with stroke refinement on and off. |
 | [CD-120-scan.pdf](examples/CD-120-scan.pdf) and [CD-120.jpg](examples/CD-120.jpg) | Same plate without searchable dimensions. Set width to 120 mm and verify 8 mm thickness |
 | [CD-120.dwg](examples/CD-120.dwg) | Native binary planar profile with circular arcs. Set thickness to 8 mm to compare with page 1 |
 | [CD-090.dwg](examples/CD-090.dwg) | Six native faces form a 90 × 54 × 32 mm wedge with volume 106,920 mm³ |
@@ -80,6 +98,12 @@ The **review threshold** changes counts without recomputing the surface distance
 | Text DXF | A single flat profile. Direct import extrudes 3 mm. Set layers, units and thickness under **DWG/DXF costs**, then choose **Inspect in 3D** |
 
 CAD and mesh limits per revision are 40 MiB, 256 parts and 400,000 triangles, subject to the separate drawing limits. The sample assemblies, dimensions and prices are fictional. STEP and IGES solids become triangle meshes. Native SolidWorks files, CAD constraints and feature history are unsupported.
+
+### What the recovery checks cover
+
+The PDF reader joins nearby, unambiguous endpoints in page coordinates and samples curves adaptively. It checks metric text against the aspect ratio, supports decimal commas and flags conflicting size triples for manual calibration. Image tracing estimates the page angle from long perpendicular edges within 20° of the axes, refines stroke centres and tries to reconnect one- or two-pixel breaks along continuous runs. **Align and refine strokes** lets you inspect the baseline. Check for unintended bridges or rotation, especially on intentional slopes, hatching and closely spaced lines. Perspective correction still needs four reference points.
+
+On the synthetic tilted JPEG above, entering only the known width of 144 mm gave displayed heights of 96.27 mm in v1.1.3 and 84.00 mm in v1.2.0. The corresponding centre diameters were 33.60 and 36.00 mm. This single controlled example does not establish camera accuracy. The automated fixtures vary line weight, lighting and angle. Always verify dimensions against the approved drawing.
 
 ### Reading the measurements
 
@@ -137,7 +161,7 @@ npx playwright install chromium
 npm run verify
 ```
 
-The four browser suites run offline after setup. They test linked drawings, component picking, section hatching, motion, rendered pixels, measurement, distance bands, both languages, small screens, pricing, imports and export round trips. Set `CUTDIFF_CHROMIUM` to use an existing Chromium executable. The CAD import tests use fixtures installed with the pinned npm dependency.
+The five browser suites run offline after setup. They test linked drawings, component picking, section hatching, motion, rendered pixels, measurement, distance bands, both languages, small screens, pricing, imports and export round trips. Set `CUTDIFF_CHROMIUM` to use an existing Chromium executable. The CAD import tests use fixtures installed with the pinned npm dependency.
 
 The drawing suite exercises native DWG files, vector and scan-only PDFs, uneven lighting, camera correction, cut depths, axial symmetry and failure cases. The generated binary tests cover AC1015, AC1018, AC1021, AC1024, AC1027 and AC1032 with simple entities. The full DWG feature set varies across writers. Sample generators in `examples/` are optional. The PDF generator uses ReportLab and the raster test uses pdftoppm.
 

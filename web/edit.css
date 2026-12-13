@@ -1,0 +1,212 @@
+#traceReview {
+  display: flex;
+  align-items: center;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: #eaf5f5;
+  color: #19535a;
+  border-radius: 7px;
+  margin: 5px 0;
+  font-size: 12px;
+}
+#traceReview label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#traceReview #preciseScan {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: #087574;
+}
+#draftBoard {
+  position: relative;
+}
+#liveDims {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  background: #e2eef4;
+  border-top: 1px solid #c2d4e2;
+  color: #14637a;
+  min-width: 0;
+}
+#draftBoard #liveDims input.onPaper {
+  position: absolute;
+  z-index: 2;
+  width: 98px;
+  height: 34px;
+  border: 2px solid #007c80;
+  border-radius: 6px;
+  background: #fcffff;
+  color: #004252;
+  box-shadow: 0 3px 15px #0c374735;
+  font: 700 16px var(--mono);
+  text-align: center;
+}
+#draftBoard #liveDims input.onPaper[aria-invalid='true'] {
+  border-color: #c84917;
+  background: #fff2e3;
+}
+#liveDims label[data-value]::after {
+  content: attr(data-value);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 28px;
+  color: #0c635f;
+}
+#liveDims label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 7px;
+  min-width: 0;
+  font: 700 12px var(--mono);
+  background: #fafdfd;
+  border-radius: 5px;
+  border: 1px solid #b0cbd6;
+  cursor: text;
+}
+#liveDims label:focus-within {
+  border-color: #008c8c;
+  box-shadow: 0 0 0 2px #36c6b444;
+}
+#liveDims label:has([aria-invalid='true']) {
+  background: #ffefe6;
+  border-color: #ea773b;
+}
+#liveDims input {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0;
+  font: 600 13px var(--mono);
+  color: #0e3446;
+  border: none;
+  outline: none;
+  border-radius: 0;
+  background: transparent;
+  appearance: textfield;
+}
+#liveDims input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#draftBoard #linkDims {
+  min-width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #b0cbd6;
+  padding: 5px;
+}
+#linkDims svg {
+  width: 16px;
+  height: 16px;
+}
+#draftBoard #linkDims[aria-pressed='true'] {
+  color: white;
+  background: #067e7d;
+}
+#draftBoard #activeCut {
+  max-width: 75px;
+  height: 30px;
+  padding: 3px 1px;
+  font: 600 12px var(--mono);
+}
+#draftContent [data-live] {
+  cursor: pointer;
+}
+#draftContent g[data-dimension]:has([data-live]):is(:hover, :focus-within) rect,
+#draftContent g[data-opening].chosen circle {
+  fill: #ffeacb;
+  stroke: #ce6921;
+  stroke-width: 2;
+}
+#draftContent g[data-opening]:hover text,
+#draftContent g[data-opening].chosen text {
+  fill: #9a3e00;
+  font-size: 21px;
+}
+#draftContent [data-live]:focus-visible {
+  outline: 2px solid #137876;
+}
+#liveResult {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  max-width: 98%;
+  background: #12404bef;
+  color: white;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  padding: 5px 10px;
+}
+#liveResult.bad {
+  background: #84370e;
+  white-space: normal;
+  width: max-content;
+}
+#draftBoard :is(#redoDim, #undoDim) {
+  font-size: 18px;
+  padding-inline: 4px;
+}
+#draftBoard #redoDim {
+  margin-right: 5px;
+}
+#draftBoard .draftFoot {
+  padding-block: 2px;
+}
+@media (max-width: 730px) {
+  #viewShell.paired #draftBoard {
+    height: clamp(290px, 82vw, 400px);
+  }
+  #liveDims {
+    gap: 4px;
+    padding: 5px;
+  }
+  #liveDims label {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  #liveDims.feature label {
+    padding-inline: 3px;
+    gap: 3px;
+  }
+  #liveDims input {
+    font-size: 12px;
+  }
+  #liveDims.feature input {
+    font-size: 11px;
+  }
+  #draftBoard #activeCut {
+    max-width: 60px;
+    font-size: 11px;
+  }
+  #draftBoard :is(#redoDim, #undoDim) {
+    font-size: 15px;
+  }
+  #liveResult {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+}
+@media (max-width: 360px) {
+  #liveDims.feature {
+    flex-wrap: wrap;
+  }
+  #liveDims.feature label {
+    flex-basis: 30%;
+  }
+}

@@ -15,6 +15,7 @@ import {
 import { specimen } from './models.ts';
 import { drawingDXF } from './projection.ts';
 import { createBoard, reviewPNG } from './board.ts';
+import { createEditor } from './editor.ts';
 import { sheetSVG, openingCSV } from './draft.ts';
 import { createStage, type Display, type Pick } from './scene.ts';
 import { demos } from './examples.ts';
@@ -59,6 +60,7 @@ const state: Display = {
 };
 let view: ReturnType<typeof createStage> | undefined;
 let board: ReturnType<typeof createBoard> | undefined;
+let editor: ReturnType<typeof createEditor> | undefined;
 let animation = 0;
 let threshold = 0.1;
 function stopDrive() {
@@ -206,6 +208,7 @@ export function installModels(pair: Item3[], demo = 'local') {
   replace(pair);
 }
 function replace(pair: Item3[]) {
+  editor?.reset();
   stopDrive();
   resetField();
   items = pair;
@@ -343,6 +346,7 @@ function updatePart() {
     original,
     view && state.cut !== null ? view.slice(state.active) : undefined,
   );
+  if (state.layout === 'drawing') editor?.refresh();
   for (const b of all('[data-revision]')) {
     const i = +b.dataset.revision!;
     b.disabled = !items[i];
@@ -545,6 +549,7 @@ function edit(reset: boolean) {
   try {
     const scale = dimensions.map((d, k) => (base[k] ? d.valueAsNumber / base[k] : 1));
     const model = reset ? original[i] : scaled(items[i], new Vector3(...scale));
+    editor?.save(items[i]);
     resetField();
     clearMarks();
     items[i] = model;
@@ -563,6 +568,23 @@ export function initStudio() {
     stopDrive();
     selectBody(state.active, id === state.focus ? -1 : id);
   });
+  editor = createEditor(
+    state,
+    () => ({ model: items[state.active], stats: stats[state.active] }),
+    ({ model, stats: next }) => {
+      stopDrive();
+      if (fields || comparison) resetField();
+      if (marks.length) clearMarks();
+      const side = state.active;
+      if (state.isolate >= 0) state.isolate = state.focus = -1;
+      view?.replaceSide(side, model);
+      items[side] = model;
+      stats[side] = next;
+      warn();
+      sync();
+    },
+    (f) => view?.previewScale(state.active, f),
+  );
   on('skin3', () => {
     pressed(btn('skin3'), document.body.classList.toggle('light3'));
   });
@@ -739,6 +761,7 @@ export function initStudio() {
   on('reset3', () => edit(true));
   on('licenses3', () => btn('licenses').click());
   window.addEventListener('beforeprint', () => {
+    editor?.finish(false);
     if (active) print3();
   });
   workspace(true);
@@ -746,7 +769,7 @@ export function initStudio() {
 function report3() {
   return {
     tool: 'IWID CutDiff',
-    version: '1.1.3',
+    version: '1.2.0',
     units: 'mm',
     densityGcm3: density,
     registration: state.center ? 'bounds center' : 'origin',
@@ -754,6 +777,14 @@ function report3() {
       name: m.name,
       format: m.format,
       reconstruction: m.reconstruction,
+      sourceDimensionsMm: m !== original[i] ? analyze(original[i]).dims : undefined,
+      currentPlate: m.openings
+        ? {
+            thicknessMm: stats[i].dims[2],
+            throughCuts: m.openings.filter((h) => !h.depth).length,
+            pockets: m.openings.filter((h) => h.depth).length,
+          }
+        : undefined,
       openingsFromLowerLeftMm: m.openings,
       ...stats[i],
       massG: mass(stats[i].volume),
@@ -784,7 +815,7 @@ function print3() {
   const r = report3();
   const drawing = state.layout === 'drawing' ? el('draftContent').querySelector('svg') : null;
   el('paper3').innerHTML =
-    '<h1>IWID / CutDiff 1.1.3 · ' +
+    '<h1>IWID / CutDiff 1.2.0 · ' +
     t('3D 형상 검토서', '3D inspection') +
     '</h1>' +
     items
@@ -840,6 +871,7 @@ function save(name: string, data: BlobPart, mime: string) {
   setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
 export function tools3(action: 'help' | 'export') {
+  editor?.finish(false);
   const modal = el('modal') as HTMLDialogElement,
     body = el('body');
   body.replaceChildren();
@@ -869,6 +901,12 @@ export function tools3(action: 'help' | 'export') {
   };
   if (action === 'help') {
     set('dialogTitle', t('3D 검사실 사용법', 'Using 3D Studio'));
+    p(
+      t(
+        '치수 숫자나 아래 X·Y·Z를 눌러 mm 값을 입력하면 선택한 버전의 3D가 바뀝니다. Enter는 확정, Esc는 취소, ↶와 ↷는 실행 취소와 다시 실행입니다. 체인 버튼은 모든 축의 비율을 유지합니다. 판재는 기본적으로 구멍을 고정하고 외곽만 바꿉니다. H 번호를 골라 구멍 중심과 원 지름, 홈 깊이를 조절하세요. 깊이 0은 관통입니다.',
+        'Click a drawing dimension or X, Y, Z below it to edit the selected model in mm. Enter commits, Esc cancels. Use ↶ and ↷ to undo and redo. Link scales all axes proportionally. Plates keep openings fixed by default. Choose an H number to edit its centre, circular diameter and depth. Zero depth means through.',
+      ),
+    );
     p(
       t(
         '왼쪽 도면과 오른쪽 입체는 같은 모델입니다. 기준 A와 변경 B로 전환하세요. 왼쪽에서 투영 방향과 숨은선을 바꾸고 도면을 끌거나 확대할 수 있습니다. 3면도 SVG는 외곽 치수를 담은 검토용 도면입니다. PDF와 사진은 입력 도면에서 다시 볼 수 있습니다.',

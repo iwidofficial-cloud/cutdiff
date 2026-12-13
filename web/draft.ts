@@ -209,7 +209,7 @@ function dimension(
   const tip = outside ? -9 : 9;
   const d = outside ? -13 : 0;
   const labelX = outside ? a + length / 2 + 28 : a;
-  return `<g transform="translate(${x} ${y}) ${vertical ? 'rotate(-90)' : ''}" fill="#126691">
+  return `<g data-dimension="${vertical ? 'vertical' : 'horizontal'}" transform="translate(${x} ${y}) ${vertical ? 'rotate(-90)' : ''}" fill="#126691">
     <path d="M0 ${ext}V-6M${length} ${ext}V-6M${d} 0H${length - d}" stroke="#267da3" stroke-width="1.25" fill="none"/>
     <path d="M0 0l${tip} -3v6Z M${length} 0l${-tip} -3v6Z"/>
     <text x="${labelX}" y="-6" font-size="20" font-weight="600" text-anchor="middle" stroke="#f1f7fb" stroke-width="4" paint-order="stroke">${label}</text>
@@ -243,7 +243,7 @@ export function panel(d: Draft, hidden: boolean, focus = -1, x = 0, y = 0, W = 6
         const label = 'H' + (i + 1);
         const r = diameter ? Math.min(12, (diameter * s) / 2 + 3) : 4;
         const color = depth ? '#793cc2' : '#075e8a';
-        return `<g transform="translate(${u} ${v})" fill="${color}">
+        return `<g data-opening="${i}" transform="translate(${u} ${v})" fill="${color}">
      <title>${label} · X ${val(x)} / Y ${val(y)} · ${diameter ? 'Ø' + val(diameter) : val(width) + ' × ' + val(height)} · ${depth ? '↓' + val(depth) : 'THRU'} mm</title>
      <path d="M-${r} 0H${r}M0 -${r}V${r}" stroke="${color}" fill="none" stroke-width="1.5"/>
      ${list.length <= 20 ? `<text x="10" y="-8" font-size="16" font-weight="bold" stroke="#f1f7fb" stroke-width="4" paint-order="stroke">${label}</text>` : ''}

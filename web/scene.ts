@@ -240,20 +240,21 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
     return { root, bodies, box: bounds(item) };
   }
   let views: ReturnType<typeof create>[] = [];
+  function disposeView({ root, bodies }: ReturnType<typeof create>) {
+    for (const b of bodies)
+      for (const obj of [b.mesh, b.lines, b.accent]) {
+        obj.geometry.dispose();
+        obj.material.dispose();
+      }
+    scene.remove(root);
+  }
   function clear() {
-    for (const { root, bodies } of views) {
-      for (const b of bodies)
-        for (const obj of [b.mesh, b.lines, b.accent]) {
-          obj.geometry.dispose();
-          obj.material.dispose();
-        }
-      scene.remove(root);
-    }
+    for (const child of views) disposeView(child);
     views = [];
   }
   function load(pair: Item3[]) {
     clear();
-    items = pair;
+    items = pair.slice();
     marks = [];
     fields = undefined;
     views = items.map(create);
@@ -608,6 +609,19 @@ export function createStage(el: HTMLElement, state: Display, select: (p: Pick) =
   document.addEventListener('visibilitychange', () => render());
   return {
     load,
+    replaceSide(side: number, model: Item3) {
+      const next = create(model, side);
+      disposeView(views[side]);
+      views[side] = next;
+      items[side] = model;
+      marks = [];
+      fields = undefined;
+      refresh();
+    },
+    previewScale(side: number, factor: Vector3) {
+      views[side].root.scale.copy(factor);
+      render();
+    },
     refresh,
     paint,
     render,

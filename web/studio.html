@@ -109,8 +109,70 @@
             aria-label="Drawing · wheel, drag, +, −, 0"
           >
             <div id="draftContent"></div>
+            <output id="liveResult" aria-live="polite" hidden></output>
+          </div>
+          <div id="liveDims">
+            <select id="activeCut" aria-label="Plate opening" hidden></select>
+            <label
+              >X<input
+                id="dimX"
+                aria-label="X mm"
+                type="number"
+                step="any"
+                min=".0001"
+                inputmode="decimal"
+            /></label>
+            <label
+              >Y<input
+                id="dimY"
+                aria-label="Y mm"
+                type="number"
+                step="any"
+                min=".0001"
+                inputmode="decimal"
+            /></label>
+            <label
+              >Z<input
+                id="dimZ"
+                aria-label="Z mm"
+                type="number"
+                step="any"
+                min=".0001"
+                inputmode="decimal"
+            /></label>
+            <label hidden
+              >Ø<input
+                id="dimD"
+                aria-label="Diameter mm"
+                type="number"
+                step="any"
+                min=".0001"
+                inputmode="decimal"
+            /></label>
+            <label hidden
+              >↧<input
+                id="dimT"
+                aria-label="Depth mm"
+                type="number"
+                step="any"
+                min="0"
+                inputmode="decimal"
+            /></label>
+            <button id="linkDims" aria-pressed="false" aria-label="Scale proportionally">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <path d="M9 15l6-6M10 7l2-2a5 5 0 017 7l-2 2M14 17l-2 2a5 5 0 01-7-7l2-2" />
+              </svg>
+            </button>
           </div>
           <div class="draftFoot">
+            <button id="undoDim" disabled aria-label="Undo">↶</button>
+            <button id="redoDim" disabled aria-label="Redo">↷</button>
             <span id="drawingName"></span>
             <button id="planMinus" aria-label="Zoom drawing out">−</button>
             <button id="planHome" aria-label="Fit drawing">100%</button>
@@ -303,7 +365,7 @@
   </section>
 </div>
 <footer>
-  <strong>IWID <span>/</span> CutDiff &nbsp; 1.1.3</strong
+  <strong>IWID <span>/</span> CutDiff &nbsp; 1.2.0</strong
   ><span>PDF · JPG · PNG · WebP · DWG · STEP · IGES · BREP · STL · OBJ · GLB · DXF</span>
   <button id="licenses3" data-ko="라이선스" data-en="Licenses"></button>
 </footer>
