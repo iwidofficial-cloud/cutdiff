@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="color-scheme" content="light" />
+    <title>CutDiff · IWID</title>
+    <style>
+      /*CSS*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <div class="wordmark">
+          <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path
+              fill="#c7f66a"
+              fill-rule="evenodd"
+              d="M11 2H31L23 10H14L9 15V24L1 32V12ZM35 4V24L25 34H5L13 26H22L27 21V12Z"
+            />
+            <path stroke="#fff" stroke-width="3.1" d="M12 24L24 12" />
+          </svg>
+          CutDiff <span>IWID</span>
+        </div>
+        <div class="actions">
+          <span class="local"
+            ><i></i><span data-en="On device" data-ko="내 기기에서만 처리"></span
+          ></span>
+          <button id="lang">EN</button>
+          <button id="help" data-en="Guide" data-ko="사용법"></button>
+          <button id="export" class="cta">
+            <span data-ko="내보내기" data-en="Export"></span
+            ><svg
+              viewBox="0 0 20 20"
+              width="17"
+              height="17"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M10 2V13M5 8L10 13L15 8M3 13V17H17V13" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="topline">
+        <h1 data-ko="도면 변경 검토" data-en="Revision review"></h1>
+        <div class="examples">
+          <span data-ko="예제" data-en="Sample"></span
+          ><select id="demo" aria-label="Sample DXF"></select>
+        </div>
+      </div>
+      <div class="panels">
+        <section class="board">
+          <div id="files">
+            <div class="source" data-side="0">
+              <input id="file0" type="file" accept=".dxf" hidden />
+              <button class="pick" id="pick0">
+                <b>A</b
+                ><span
+                  ><small data-ko="기준 도면 열기" data-en="Open original"></small
+                  ><strong id="name0"></strong></span
+                ><i></i>
+              </button>
+              <button class="layer" id="layer0"></button>
+            </div>
+            <button id="swap" aria-label="Swap A and B">
+              <svg
+                width="21"
+                height="21"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.6"
+                fill="none"
+              >
+                <path d="M3 8H20L15 3M21 16H4L9 21" />
+              </svg>
+            </button>
+            <div class="source" data-side="1">
+              <input id="file1" type="file" accept=".dxf" hidden />
+              <button class="pick" id="pick1">
+                <b>B</b
+                ><span
+                  ><small data-ko="변경 도면 열기" data-en="Open revision"></small
+                  ><strong id="name1"></strong></span
+                ><i></i>
+              </button>
+              <button class="layer" id="layer1"></button>
+            </div>
+          </div>
+          <div class="viewer">
+            <div class="tools">
+              <div id="modes">
+                <button data-mode="diff" data-en="Overlay" data-ko="겹쳐 보기"></button>
+                <button data-mode="split" data-en="A / B" data-ko="나란히"></button>
+                <button data-mode="solid">3D</button>
+                <button data-mode="sheet" data-en="Stock" data-ko="판재 배치"></button>
+              </div>
+              <div class="zoom">
+                <button id="less" aria-label="Zoom out">−</button>
+                <button id="fit" aria-label="Fit">
+                  <svg
+                    width="17"
+                    height="17"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    viewBox="0 0 20 20"
+                  >
+                    <path d="M2 8V2H8 M12 2H18V8 M18 12V18H12 M8 18H2V12" />
+                  </svg>
+                </button>
+                <button id="more" aria-label="Zoom in">+</button>
+              </div>
+            </div>
+            <div id="stage" tabindex="0" role="group" aria-label="CAD view"></div>
+            <div class="footline">
+              <div id="legend"></div>
+              <span id="scale"></span>
+            </div>
+          </div>
+          <div class="subtools">
+            <label
+              ><span data-ko="정렬 기준" data-en="Align"></span
+              ><select id="align">
+                <option value="origin" data-ko="도면 원점" data-en="Origin"></option>
+                <option value="center" data-ko="외곽 중심" data-en="Bounds center"></option></select
+            ></label>
+            <label
+              ><span data-ko="판별 허용차" data-en="Tolerance"></span
+              ><select id="tol">
+                <option>0</option>
+                <option>0.001</option>
+                <option selected>0.01</option>
+                <option>0.05</option>
+                <option>0.1</option>
+                <option>0.5</option></select
+              >mm</label
+            >
+          </div>
+          <div id="impact" aria-live="polite"></div>
+          <div id="notice" role="status"></div>
+        </section>
+        <aside>
+          <div id="summary" aria-live="polite"></div>
+          <div class="revision">
+            <div class="title">
+              <h2 data-ko="변경 내역" data-en="Changes"></h2>
+              <span id="count"></span
+              ><button id="showall" data-ko="전체 보기" data-en="Show all"></button>
+            </div>
+            <div id="changes"></div>
+          </div>
+        </aside>
+      </div>
+      <div class="details">
+        <section class="settings">
+          <div class="title">
+            <h2 data-ko="소재와 단가" data-en="Material & pricing"></h2>
+            <button id="reset" data-ko="예시값 복원" data-en="Use defaults"></button>
+          </div>
+          <form id="terms" autocomplete="off">
+            <div class="form-grid">
+              <label
+                ><span data-ko="수량" data-en="Quantity"></span
+                ><input name="quantity" type="number" min="1" max="1000000" required
+              /></label>
+              <label
+                ><span data-ko="두께 · mm" data-en="Thickness · mm"></span
+                ><input name="thickness" type="number" step="any" min="0.001" max="1000" required
+              /></label>
+              <label
+                ><span data-ko="소재" data-en="Material"></span
+                ><select id="alloy"></select
+              ></label>
+              <label
+                ><span data-ko="밀도 · g/cm³" data-en="Density · g/cm³"></span
+                ><input name="density" type="number" min="0.01" max="30" step="any" required
+              /></label>
+              <label
+                ><span data-ko="재료비 · ₩/kg" data-en="Material · ₩/kg"></span
+                ><input name="perKg" type="number" step="any" min="0" required
+              /></label>
+              <label
+                ><span data-ko="절단비 · ₩/m" data-en="Cut · ₩/m"></span
+                ><input name="perMetre" type="number" step="any" min="0" required
+              /></label>
+              <label
+                ><span data-ko="피어싱 · ₩/회" data-en="Pierce · ₩/start"></span
+                ><input name="perPierce" type="number" step="any" min="0" required
+              /></label>
+              <label
+                ><span data-ko="준비비 · ₩/건" data-en="Setup · ₩/lot"></span
+                ><input name="setup" type="number" min="0" step="any" required
+              /></label>
+            </div>
+            <label class="basis"
+              ><span data-ko="재료비 기준" data-en="Material basis"></span
+              ><select id="basis">
+                <option value="sheet" data-ko="발주 판재 전체" data-en="Full sheets"></option>
+                <option value="net" data-ko="제품 순중량" data-en="Net mass"></option></select
+            ></label>
+            <h3 data-ko="발주 판재" data-en="Stock sheet"></h3>
+            <div class="form-grid">
+              <label
+                ><span data-ko="가로 · mm" data-en="Width · mm"></span
+                ><input name="width" type="number" step="any" min="1" required
+              /></label>
+              <label
+                ><span data-ko="세로 · mm" data-en="Height · mm"></span
+                ><input name="height" type="number" step="any" min="1" required
+              /></label>
+              <label
+                ><span data-ko="가장자리 · mm" data-en="Margin · mm"></span
+                ><input name="margin" type="number" step="any" min="0" required
+              /></label>
+              <label
+                ><span data-ko="부품 간격 · mm" data-en="Gap · mm"></span
+                ><input name="spacing" type="number" step="any" min="0" required
+              /></label>
+            </div>
+            <label class="check"
+              ><input type="checkbox" id="rotate" /><span
+                data-ko="판재 배치 시 90° 회전 허용"
+                data-en="Allow 90° rotation on sheet"
+              ></span
+            ></label>
+          </form>
+        </section>
+        <section class="report">
+          <div class="title">
+            <h2 data-ko="수량별 원가 비교" data-en="Batch comparison"></h2>
+            <span id="batch"></span>
+          </div>
+          <div id="costs"></div>
+          <p
+            class="fine"
+            data-ko="예시 단가는 수정할 수 있습니다. 판재는 외접 사각형을 줄 단위로 배치합니다. 실제 절단 경로, 세금, 후가공, 잔재 회수액은 포함하지 않습니다."
+            data-en="Rates are editable examples. Stock uses bounding rectangles in rows. Estimates exclude machine paths, taxes, finishing and scrap credits."
+          ></p>
+        </section>
+      </div>
+      <footer>
+        <strong>IWID <span>/</span> CutDiff &nbsp; 0.1.0</strong
+        ><span
+          data-ko="형상·원가 검토용 · 제작 전 원도면 대조 필요"
+          data-en="For review only · Verify against approved drawings"
+        ></span
+        ><button id="licenses" data-ko="라이선스" data-en="Licenses"></button>
+      </footer>
+    </main>
+    <div id="paper"></div>
+    <dialog id="modal" aria-labelledby="dialogTitle">
+      <div class="title">
+        <h2 id="dialogTitle"></h2>
+        <button id="close" aria-label="Close">×</button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <div id="licenseText" hidden><!--NOTICES--></div>
+    <script>
+      /*APP*/
+    </script>
+  </body>
+</html>
